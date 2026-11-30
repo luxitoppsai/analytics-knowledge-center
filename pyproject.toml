@@ -1,0 +1,16 @@
+[project]
+name = "analytics-knowledge-center"
+version = "0.1.0"
+description = "Knowledge Center de Analytics: indexador de la documentación de los repos coaa-* y Databricks App."
+requires-python = ">=3.11"
+dependencies = ["pyyaml>=6"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tools"]
+
+[tool.uv]
+package = false

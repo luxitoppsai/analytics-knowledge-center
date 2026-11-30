@@ -1,0 +1,26 @@
+bundle:
+  name: analytics-knowledge-center
+
+include:
+  - resources/*.yml
+
+sync:
+  include:
+    - src/**
+    - sql/**
+
+variables:
+  catalog:
+    description: Catálogo de Unity Catalog del índice.
+  schema:
+    description: Schema del índice (contiene el Volume kc_raw y las tablas kc_*).
+    default: knowledge_center
+
+targets:
+  # Laboratorio: Databricks Free Edition de Luis (perfil del CLI "lab"). Corre como el usuario que despliega.
+  lab:
+    default: true
+    workspace:
+      profile: lab
+    variables:
+      catalog: workspace
