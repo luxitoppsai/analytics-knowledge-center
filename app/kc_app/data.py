@@ -27,6 +27,12 @@ DOCS_SQL = """
 SELECT path, model_id, doc_type, size_bytes FROM kc_docs WHERE repo_name = :repo ORDER BY path
 """
 DOC_SQL = "SELECT content, content_sha FROM kc_docs WHERE repo_name = :repo AND path = :path"
+SEARCH_SQL = """
+SELECT repo_name, path, model_id, doc_type, content FROM kc_docs
+WHERE instr(lower(content), lower(:q)) > 0 OR instr(lower(path), lower(:q)) > 0
+LIMIT 200
+"""
+SNIPPET = 80  # caracteres a cada lado de la primera aparición
 STATUS_ORDER = ("produccion", "desarrollo", "retirado")
 # Campos del contrato que el indexador guarda en extra_json porque no tienen columna propia.
 CARD_FIELDS = ("target", "frequency", "trained_at", "mlflow")
@@ -125,6 +131,31 @@ def build_lineage(rows: list[dict]) -> list[dict]:
             for r in rows]
 
 
+def build_hits(rows: list[dict], q: str) -> list[dict]:
+    """Arma los resultados de la búsqueda: apariciones y un fragmento alrededor de la primera.
+
+    :param rows: Filas de ``kc_docs`` con ``content``.
+    :param q: Texto buscado (sin distinguir mayúsculas).
+    :returns: ``{repo, path, model, type, count, snippet}`` ordenados por apariciones (más primero).
+    """
+    needle = q.lower()
+    hits = []
+    for r in rows:
+        text = r["content"] or ""
+        low = text.lower()
+        first = low.find(needle)
+        count = low.count(needle) + r["path"].lower().count(needle)
+        if first < 0:
+            snippet = " ".join(text[: 2 * SNIPPET].split())
+        else:
+            start, end = max(0, first - SNIPPET), first + len(q) + SNIPPET
+            snippet = ("… " if start else "") + " ".join(text[start:end].split()) + (" …" if end < len(text) else "")
+        hits.append({"repo": r["repo_name"], "path": r["path"], "model": _text(r["model_id"]), "type": r["doc_type"],
+                     "count": count, "snippet": snippet})
+    hits.sort(key=lambda h: (-h["count"], h["repo"], h["path"]))
+    return hits
+
+
 def query(sql: str, **params: str) -> list[dict]:
     """Ejecuta una consulta en el warehouse de la App y devuelve las filas como diccionarios.
 
@@ -190,3 +221,11 @@ def load_doc(repo: str, path: str) -> dict | None:
     """
     rows = query(DOC_SQL, repo=repo, path=path)
     return {"path": path, "content": rows[0]["content"], "sha": rows[0]["content_sha"]} if rows else None
+
+
+def search_docs(q: str) -> list[dict]:
+    """Busca ``q`` en el contenido y la ruta de todos los documentos publicados.
+
+    :param q: Texto a buscar, ya validado (al menos 3 caracteres).
+    """
+    return build_hits(query(SEARCH_SQL, q=q), q)

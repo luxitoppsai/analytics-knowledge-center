@@ -5,7 +5,7 @@ rfc: RFC-001
 estado: aceptado   # borrador | en-revision | aceptado | rechazado | superado
 fecha: 2026-11-29
 fecha_aceptado: 2026-11-29
-fase_actual: 3  # resultados en §6.4; esperando aprobación para la fase 4
+fase_actual: 4  # resultados en §6.5; esperando validación de las preguntas de gobierno
 tags: [rfc, contrato]
 ---
 
@@ -499,6 +499,78 @@ relativos.
     espacios. Se corrige con CSS.
   - El patrón `src/**` de `sync.include` del bundle también captura las carpetas `src/` de
     `frontend/node_modules` (se subieron 911 archivos de más). Solo se incluye `app/static/**`.
+
+Fase 3 aprobada por Luis el 2026-11-30.
+
+### 6.5 Diseño de la fase 4: salud, búsqueda y refresco (2026-11-30)
+
+**Preguntas de gobierno que debe responder.** Salen de los usos de §6.1 y Luis las valida al
+cerrar la fase.
+
+| # | Pregunta | Dónde se responde |
+| --- | --- | --- |
+| G1 | ¿Qué modelos hay en producción en cada battlefield y cuáles tienen la documentación incompleta? | Salud: tabla por battlefield y lista «qué arreglar primero» |
+| G2 | ¿Qué repos llevan más de 90 días sin publicar, no tienen README o tienen alertas? | Salud: lista de repos con problemas |
+| G3 | ¿Qué modelos se afectan si cambia la tabla X? | Linaje global (fase 3) y búsqueda de la tabla en los documentos |
+| G4 | ¿Dónde se documenta la variable o la función Y? | Búsqueda global |
+
+**Salud de la documentación (`#/salud[?bf=]`).** No necesita API nueva: todo sale del catálogo.
+
+- Indicadores: salud media, modelos con ficha válida, con linaje (y cuántos declarados), con
+  documentación técnica completa, y repos desactualizados.
+- Tabla por battlefield: proyectos, modelos, en producción, salud media y cuántos modelos sin
+  ficha, sin linaje y sin documentación técnica. Al hacer clic se filtra la pantalla.
+- «Qué arreglar primero»: los modelos con salud menor a 100, primero los de producción y después
+  por salud ascendente, con lo que les falta y un enlace a su página.
+- Repos con problemas: desactualizados, sin README o con alertas propias del repo.
+- El resumen es una función pura (`health.ts`) con pruebas.
+
+**Búsqueda global (`#/buscar?q=`).**
+
+- `GET /api/buscar?q=` busca en el contenido y la ruta de `kc_docs` con
+  `instr(lower(content), lower(:q))`, con el texto como parámetro y sin comodines de `LIKE` que
+  escapar. Exige al menos 3 caracteres y devuelve hasta 200 documentos.
+- Python arma los resultados (función pura `build_hits`): número de apariciones, un fragmento de
+  unos 160 caracteres alrededor de la primera y la ruta en la App. Se ordenan por apariciones.
+- La UI muestra arriba los proyectos y modelos cuyo nombre coincide (del catálogo) y debajo los
+  documentos con el término resaltado. Cada resultado lleva a su pantalla.
+- No hay índice de texto ni búsqueda semántica: con unos cientos de documentos, un recorrido en
+  el warehouse basta (§7: sin LLM). Si la latencia molesta con el volumen real, se reconsidera.
+
+**Refresco bajo demanda.** `POST /api/refrescar` vacía la caché de la App y la página vuelve a
+leer el índice. Es el botón «Actualizar ahora» de la barra lateral, junto a la hora de lectura. No
+reindexa: eso sigue a cargo del job (push) o de `tools/reindexar.sh`. Así el SP de la App no
+necesita permisos sobre el job.
+
+**Criterios de aceptación (guía §9, fase 4).** G1 a G4 se responden con los datos del laboratorio
+y Luis confirma que son sus preguntas. Hay pruebas de `build_hits` y del resumen de salud.
+
+#### Resultados de la fase 4 en el laboratorio (2026-11-30)
+
+Las preguntas de gobierno, respondidas con los datos del laboratorio:
+
+- **G1** (`#/salud`):
+  - `an_bminor` tiene 6 modelos, 3 en producción, y una salud media de 96%.
+  - El único modelo en producción con documentación incompleta es `propension_seguros_lr` (65%,
+    sin linaje). Encabeza «qué arreglar primero».
+  - Los 3 modelos de `coaa-mock-desordenado` quedan en «sin asignar», porque ningún modelo declara
+    un battlefield válido.
+- **G2** (`#/salud`): ningún repo está desactualizado. `coaa-mock-desordenado` no tiene README y
+  publica carpetas en `docs/` que no son modelos.
+- **G3**:
+  - `#/buscar?q=hm_trx_mensual` encuentra 5 documentos de linaje de 2 proyectos.
+  - En `#/linaje` la misma tabla muestra los modelos que la consumen y lo que tiene aguas abajo.
+- **G4**: `#/buscar?q=antiguedad_meses` lleva a la ficha de `rf_fuga_pyme`, donde aparece como
+  feature. `process_model` aparece en 13 documentos, entre linaje y documentación técnica.
+
+Más resultados:
+
+- El botón «Actualizar ahora» vacía la caché y la página vuelve a leer el índice.
+- Pruebas: 16 en Python (2 nuevas de `build_hits`) y 11 en Vitest (3 nuevas del resumen de salud
+  y las rutas).
+- La búsqueda exige al menos 3 caracteres y responde 400 si no los tiene. Un intento de inyección
+  no encuentra nada, porque el texto va como parámetro.
+- Pendiente: Luis confirma que G1 a G4 son sus preguntas de gobierno o agrega las que falten.
 
 ## 7. ¿Agente LLM?
 

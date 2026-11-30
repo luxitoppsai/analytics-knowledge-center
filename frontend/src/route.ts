@@ -6,6 +6,8 @@ export type Route =
   | { view: "proyectos" }
   | { view: "modelos" }
   | { view: "linaje"; sel: string | null; det: boolean; bf: string }
+  | { view: "salud"; bf: string }
+  | { view: "buscar"; q: string }
   | { view: "proyecto"; repo: string; tab: ProjectTab }
   | { view: "modelo"; repo: string; model: string; tab: ModelTab; file: string | null };
 
@@ -17,6 +19,8 @@ export function parseHash(hash: string): Route {
   const [path, qs = ""] = hash.replace(/^#/, "").split("?");
   const seg = path.split("/").filter(Boolean).map(decodeURIComponent);
   if (seg[0] === "modelos") return { view: "modelos" };
+  if (seg[0] === "salud") return { view: "salud", bf: new URLSearchParams(qs).get("bf") ?? "Todos" };
+  if (seg[0] === "buscar") return { view: "buscar", q: new URLSearchParams(qs).get("q") ?? "" };
   if (seg[0] === "linaje") {
     const q = new URLSearchParams(qs);
     return { view: "linaje", sel: q.get("sel"), det: q.get("det") === "1", bf: q.get("bf") ?? "Todos" };
@@ -44,6 +48,8 @@ export function href(r: Route): string {
       const s = q.toString();
       return "#/linaje" + (s ? "?" + s : "");
     }
+    case "salud": return "#/salud" + (r.bf !== "Todos" ? "?" + new URLSearchParams({ bf: r.bf }) : "");
+    case "buscar": return "#/buscar" + (r.q ? "?" + new URLSearchParams({ q: r.q }) : "");
     case "proyecto": return `#/p/${e(r.repo)}/${r.tab}`;
     case "modelo": return `#/p/${e(r.repo)}/m/${e(r.model)}/${r.tab}` + (r.file ? "/" + e(r.file) : "");
   }

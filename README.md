@@ -50,8 +50,9 @@ databricks bundle run kc_app -t lab           # arrancar la App con el código n
 ```
 
 **La App.** Pantallas: proyectos (`#/`), modelos (`#/modelos`), linaje global (`#/linaje`), proyecto
-(`#/p/<repo>`) y modelo (`#/p/<repo>/m/<modelo>/<ficha|linaje|tecnica>`). Todas las URL se pueden
-compartir. Corre con su propio service principal. Los recursos declarados en
+(`#/p/<repo>`), modelo (`#/p/<repo>/m/<modelo>/<ficha|linaje|tecnica>`), salud de la documentación
+(`#/salud`) y búsqueda en todos los documentos (`#/buscar?q=`). Todas las URL se pueden compartir.
+«Actualizar ahora», en la barra lateral, vacía la caché de 2 minutos de la App; no reindexa. Corre con su propio service principal. Los recursos declarados en
 `resources/kc_app.app.yml` le dan, al desplegar, `CAN_USE` sobre el warehouse y `SELECT` sobre las
 tablas que lee; no tiene acceso al Volume. Para dar acceso al equipo se agrega `CAN_USE` sobre la App
 (`permissions` en el target del banco). Cada llamada a la API deja en el log el usuario y la ruta:

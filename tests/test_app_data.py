@@ -2,7 +2,7 @@
 import json
 from datetime import datetime, timezone
 
-from kc_app.data import build_catalog, build_lineage
+from kc_app.data import build_catalog, build_hits, build_lineage
 
 NOW = datetime(2026, 11, 30, 12, tzinfo=timezone.utc)
 
@@ -69,3 +69,21 @@ def test_aristas_sin_salida_declarada():
     assert e[0]["dst"] is None and e[0]["final"] is False
     assert e[1] == {"repo": "r", "model": "m", "phase": "process_model", "src": "a.b.f", "dst": "a.b.out",
                     "final": True, "confidence": "declarado"}
+
+
+def test_busqueda_cuenta_apariciones_y_arma_el_fragmento():
+    largo = "x " * 100 + "usa la tabla HM_TRX_MENSUAL y otra vez hm_trx_mensual" + " y" * 100
+    rows = [{"repo_name": "r", "path": "docs/m/lineage/lineage.md", "model_id": "m", "doc_type": "lineage", "content": largo},
+            {"repo_name": "r", "path": "README.md", "model_id": None, "doc_type": "readme", "content": "una vez hm_trx_mensual"}]
+    hits = build_hits(rows, "hm_trx_mensual")
+    assert [h["count"] for h in hits] == [2, 1]  # más apariciones primero
+    assert hits[0]["snippet"].startswith("… ") and hits[0]["snippet"].endswith(" …")
+    assert "HM_TRX_MENSUAL" in hits[0]["snippet"] and len(hits[0]["snippet"]) < 200
+    assert hits[1] == {"repo": "r", "path": "README.md", "model": None, "type": "readme", "count": 1,
+                       "snippet": "una vez hm_trx_mensual"}
+
+
+def test_busqueda_que_solo_coincide_en_la_ruta():
+    hit = build_hits([{"repo_name": "r", "path": "docs/m/technical/pipeline.md", "model_id": "m",
+                       "doc_type": "technical", "content": "Sin el término."}], "pipeline")[0]
+    assert hit["count"] == 1 and hit["snippet"] == "Sin el término."

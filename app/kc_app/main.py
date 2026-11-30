@@ -71,5 +71,21 @@ def doc(repo: str, path: str) -> dict:
     return found
 
 
+@app.get("/api/buscar")
+def buscar(q: str) -> list[dict]:
+    """Búsqueda de texto en todos los documentos publicados."""
+    q = q.strip()
+    if len(q) < 3:
+        raise HTTPException(400, "La búsqueda necesita al menos 3 caracteres.")
+    return _cached(("buscar", q.lower()), lambda: data.search_docs(q))
+
+
+@app.post("/api/refrescar")
+def refrescar() -> dict:
+    """Vacía la caché para que la próxima lectura vaya al índice. No reindexa (eso es del job)."""
+    _cache.clear()
+    return {"ok": True}
+
+
 # Va al final: todo lo que no es /api/... lo sirve el build de Vite.
 app.mount("/", StaticFiles(directory=STATIC_DIR, html=True, check_dir=False), name="static")

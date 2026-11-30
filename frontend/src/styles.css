@@ -117,3 +117,14 @@ a.pill[aria-pressed="true"] { background: var(--accentSoft); color: var(--text);
 /* Mermaid calcula bien el ancho de la etiqueta pero limita el div interno a 120px y parte los nombres
    largos sin espacios en líneas que quedan fuera del foreignObject. */
 .mermaid foreignObject > div { max-width: none !important; width: 100% !important; white-space: nowrap !important; }
+
+/* Fase 4: salud y búsqueda */
+.bf-row, .fix-row { display: grid; gap: 16px; align-items: center; padding: 12px 20px; border-bottom: 1px solid var(--line); color: var(--text); text-decoration: none; font-size: 14px; }
+.bf-row { grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 0.8fr)) minmax(0, 1.4fr) repeat(3, minmax(0, 0.9fr)); min-width: 980px; }
+.fix-row { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1.6fr) minmax(0, 1.3fr) minmax(0, 1.2fr) minmax(0, 1.6fr) minmax(0, 0.5fr); min-width: 980px; }
+.bf-row:last-child, .fix-row:last-child { border-bottom: 0; }
+.bf-row.body:hover, .fix-row.body:hover, .bf-row[aria-current="true"] { background: var(--chip); }
+.warn { color: var(--warnText); font-weight: 600; }
+.hit { display: flex; flex-direction: column; gap: 8px; padding: 16px 20px; color: var(--text); text-decoration: none; }
+.hit:hover { border-color: var(--accent); }
+mark { background: #ffe58f; color: inherit; border-radius: 3px; padding: 0 2px; }

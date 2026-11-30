@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Doc, Edge } from "./api";
+import type { Catalog, Doc, Edge, Model, Repo } from "./api";
+import { summarize } from "./health";
 import { graphEdges, layout, noOutputId, reach, tableInfo } from "./graph";
 import { linkTarget, resolvePath } from "./links";
 import { href, parseHash } from "./route";
@@ -73,5 +74,52 @@ describe("rutas", () => {
     }
     expect(parseHash("#/p/coaa-x")).toEqual({ view: "proyecto", repo: "coaa-x", tab: "modelos" });
     expect(parseHash("#/cualquier-cosa")).toEqual({ view: "proyectos" });
+  });
+});
+
+
+const repo = (name: string, bf: string | null, o: Partial<Repo> = {}): Repo => ({
+  repo: name, url: "", project: name, battlefield: bf, owner: null, description: null, published_at: null, days_since_publish: 1,
+  stale: false, n_models: 1, has_readme: true, health: 100, status: null, alerts: [], ...o,
+});
+const model = (r: string, id: string, o: Partial<Model> = {}): Model => ({
+  repo: r, id, name: id, project: null, battlefield: null, status: "desarrollo", version: null, type: null, algorithm: null, framework: null,
+  owner: null, description: null, metrics: {}, features: [], fields: {}, other_fields: {}, has_model_card: true, has_lineage: true,
+  lineage_source: "declarado", tech_status: "completa", health: 100, alerts: [], ...o,
+});
+
+describe("salud de la documentación", () => {
+  const cat: Catalog = {
+    stale_days: 90, generated_at: "",
+    repos: [
+      repo("a", "an_bminor", { health: 90, alerts: ["m2: 1 alerta."] }),
+      repo("b", null, { health: 40, stale: true, has_readme: false, alerts: ["El repo no tiene README."] }),
+    ],
+    models: [
+      model("a", "m1", { status: "produccion" }),
+      model("a", "m2", { status: "produccion", health: 80, tech_status: "incompleta" }),
+      model("b", "m3", { health: 35, has_model_card: false, has_lineage: false, lineage_source: null }),
+      model("b", "m4", { health: 20 }),
+    ],
+  };
+
+  it("indicadores y tabla por battlefield, con «sin asignar» para repos sin battlefield válido", () => {
+    const s = summarize(cat, "Todos");
+    expect([s.health, s.models, s.withCard, s.withLineage, s.techComplete, s.stale]).toEqual([65, 4, 3, 3, 3, 1]);
+    const bm = s.byBf.find((r) => r.bf === "an_bminor")!;
+    expect([bm.projects, bm.models, bm.production, bm.noTech]).toEqual([1, 2, 2, 1]);
+    expect(s.byBf.find((r) => r.bf === "sin asignar")).toMatchObject({ projects: 1, noCard: 1, noLineage: 1 });
+  });
+
+  it("primero lo que está en producción, después la peor salud; repos con problemas propios", () => {
+    const s = summarize(cat, "Todos");
+    expect(s.toFix.map((m) => m.id)).toEqual(["m2", "m4", "m3"]);
+    expect(s.badRepos.map((r) => r.repo)).toEqual(["b"]); // "a" solo suma alertas de sus modelos
+    expect(summarize(cat, "an_bminor").toFix.map((m) => m.id)).toEqual(["m2"]);
+  });
+
+  it("rutas de salud y búsqueda", () => {
+    expect(parseHash("#/salud?bf=an_riesgo")).toEqual({ view: "salud", bf: "an_riesgo" });
+    expect(href(parseHash("#/buscar?q=hm_trx+mensual"))).toBe("#/buscar?q=hm_trx+mensual");
   });
 });

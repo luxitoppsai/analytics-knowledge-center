@@ -1,11 +1,13 @@
 // Estructura de la App: barra lateral, rutas por hash (route.ts) y carga del catálogo y del linaje.
 import { useEffect, useState } from "react";
 import { type Catalog, type Edge, urls, useApi } from "./api";
+import { Buscar } from "./Buscar";
 import { LinajeGlobal } from "./LinajeGlobal";
 import { Modelo } from "./Modelo";
 import { Modelos } from "./Modelos";
 import { Proyecto } from "./Proyecto";
 import { Proyectos } from "./Proyectos";
+import { Salud } from "./Salud";
 import { parseHash } from "./route";
 import { BATTLEFIELDS, bfColor, type StatusFilter } from "./ui";
 
@@ -14,7 +16,13 @@ export type Filters = { bf: "Todos" | (typeof BATTLEFIELDS)[number]; status: Sta
 export function App() {
   const { data: cat, error } = useApi<Catalog>(urls.catalog);
   const [route, setRoute] = useState(() => parseHash(location.hash));
-  const needsLineage = route.view === "linaje" || (route.view !== "proyectos" && route.view !== "modelos" && route.tab === "linaje");
+  const needsLineage = route.view === "linaje" || ((route.view === "proyecto" || route.view === "modelo") && route.tab === "linaje");
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = async () => { // vacía la caché de la App y vuelve a leer el índice (RFC §6.5)
+    setRefreshing(true);
+    await fetch("/api/refrescar", { method: "POST" });
+    location.reload();
+  };
   const lineage = useApi<Edge[]>(needsLineage ? urls.lineage : null);
   const [f, setF] = useState<Filters>({ bf: "Todos", status: "Todos", q: "", onlyAlerts: false });
   const set = (p: Partial<Filters>) => setF((prev) => ({ ...prev, ...p }));
@@ -35,6 +43,8 @@ export function App() {
     { key: "proyectos", href: "#/", label: "Proyectos", count: cat?.repos.length, icon: <path d="M3 3h7.5v7.5H3zM13.5 3H21v7.5h-7.5zM3 13.5h7.5V21H3zM13.5 13.5H21V21h-7.5z" /> },
     { key: "modelos", href: "#/modelos", label: "Modelos", count: cat?.models.length, icon: <path d="M4 6h16M4 12h16M4 18h10" /> },
     { key: "linaje", href: "#/linaje", label: "Linaje global", count: undefined, icon: <><circle cx="5" cy="6" r="2" /><circle cx="5" cy="18" r="2" /><circle cx="19" cy="12" r="2" /><path d="M7 6c5 0 6 6 10 6M7 18c5 0 6-6 10-6" /></> },
+    { key: "salud", href: "#/salud", label: "Salud de la doc.", count: undefined, icon: <path d="M3 12h4l3-8 4 16 3-8h4" /> },
+    { key: "buscar", href: "#/buscar", label: "Búsqueda", count: undefined, icon: <><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></> },
   ];
   const section = route.view === "proyecto" || route.view === "modelo" ? "proyectos" : route.view;
 
@@ -75,6 +85,9 @@ export function App() {
         <span className="muted" style={{ marginTop: "auto", padding: "0 6px", fontSize: 12 }}>
           Se actualiza con cada push a main.
           {cat && <> Índice leído {new Date(cat.generated_at).toLocaleString("es")}.</>}
+          <button className="pill" style={{ marginTop: 10, width: "100%", justifyContent: "center" }} onClick={refresh} disabled={refreshing}>
+            {refreshing ? "Actualizando…" : "Actualizar ahora"}
+          </button>
         </span>
       </aside>
 
@@ -85,6 +98,10 @@ export function App() {
           <div className="panel empty">Cargando el índice…</div>
         ) : route.view === "modelos" ? (
           <Modelos cat={cat} f={f} set={set} />
+        ) : route.view === "salud" ? (
+          <Salud cat={cat} bf={route.bf} />
+        ) : route.view === "buscar" ? (
+          <Buscar key={route.q} cat={cat} q={route.q} />
         ) : route.view === "linaje" ? (
           <LinajeGlobal cat={cat} lineage={lineage.data} state={route} />
         ) : route.view === "proyecto" ? (
