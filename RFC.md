@@ -65,10 +65,10 @@ Estas decisiones no se reabren sin una razón técnica concreta.
 | Ingesta | Push desde GitHub Actions al hacer push a `main`, sin polling |
 | Runners | Self-hosted, ya validados contra el workspace |
 | Autenticación | Vault, service principal y PAT de Databricks de vida corta |
-| Almacenamiento | UC Volume `kc_raw` y tablas Delta en `<catalog>.<schema>` |
+| Almacenamiento | UC Volume `kc_raw` como zona de aterrizaje (una carpeta por `sha`) y tablas Delta en `<catalog>.<schema>`. **El contenido de los `.md` también va a Delta** y la App solo consulta Delta (ADR-001, cambia la guía) |
 | Disparo del indexado | File arrival trigger sobre `_inbox/` |
-| Seguridad de la App | Solo lectura, service principal propio, SSO del workspace |
-| Stack de la App | Streamlit con la capa de datos separada de la UI. *Se confirma en la fase 2* |
+| Seguridad de la App | Solo lectura, service principal propio, SSO del workspace. Todo el equipo ve todo, sin restricción por grupo |
+| Stack de la App | *Pendiente de confirmar:* FastAPI + React (recomendado) o Streamlit. Ver §6.2 |
 | Infraestructura como código | Databricks Asset Bundles |
 
 **Reglas transversales:** ningún secreto aparece en logs, repos ni archivos; todo proceso es
@@ -137,6 +137,44 @@ Free Edition no tiene SSO. La validación final se hace en el workspace del banc
 *(Esta sección se completa al cerrar la fase 0.)*
 
 ## 6. Propuesta
+
+### 6.1 Producto (acordado 2026-11-29)
+
+**Usos**, todos válidos:
+
+1. Analista o científico de datos: qué hace un modelo, qué tablas usa y cómo son sus funciones.
+2. Líder o gobierno de datos: qué hay en producción por battlefield y qué está mal documentado.
+3. Ingeniería de datos: qué modelos se afectan si cambia una tabla (linaje inverso).
+
+**Pantallas**
+
+- **Dashboard.** Indicadores arriba (proyectos, modelos, en producción, salud media). Filtros por
+  battlefield, estado y owner, y búsqueda.
+- **Proyecto.** README, tarjetas de modelos y botón al repo.
+- **Modelo.** Pestañas Ficha (`metadata_model.json`), Linaje (Mermaid y tabla por fase) y Técnica
+  (índice de los `.md` de Sphinx). Cada pestaña tiene URL compartible.
+
+**Reglas de datos**
+
+- `project` y `battlefield` del repo se toman del valor mayoritario en sus modelos. Si hay
+  discrepancia, se muestra una alerta.
+- El estado del proyecto es "producción" si al menos un modelo lo está.
+- Un proyecto se marca como desactualizado a los **90 días** sin publicar. El umbral es
+  configurable.
+- Si falta algo, se muestra un estado vacío con aviso, nunca un error.
+
+### 6.2 Stack de la App (pendiente de confirmar)
+
+Recomendación: **FastAPI + React**, con el frontend compilado en CI y servido como archivos
+estáticos por el mismo FastAPI. Son una sola App y un solo proceso, y no se ejecuta npm en
+runtime.
+
+- La API (`/api/...`) es la capa de datos y solo consulta Delta.
+- Sustento: la App es navegación de documentación, con rutas compartibles, Mermaid nativo,
+  markdown y búsqueda. Ahí React rinde mucho mejor que Streamlit, que re-ejecuta todo el script en
+  cada interacción.
+- Costo: dos lenguajes y un paso de build.
+- Hay que validar en la fase 0.3 que el CI del banco tenga npm o un espejo interno.
 
 Se sigue la arquitectura de la guía (secciones 2, 5, 6, 7 y 8):
 
