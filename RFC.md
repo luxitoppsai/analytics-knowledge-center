@@ -103,7 +103,8 @@ Proceso de cierre:
 
 - Hay unos 60 repos y la cifra sigue creciendo.
 - Cada repo tiene al menos 1 modelo y no hay máximo.
-- El contenido de `metadata_model.json` no está definido: se propone en este RFC.
+- El contenido de `metadata_model.json` no está definido: se propone en este RFC. Incluye `battlefield` y `status`.
+- Hay 5 battlefields: `an_bminor`, `an_bmayor`, `an_riesgo`, `an_tesore` y `an_coaam`.
 
 ### 5.2 Brechas contra el contrato de la guía
 
@@ -111,7 +112,7 @@ Proceso de cierre:
 | --- | --- | --- | --- |
 | 1 | `docs/models/<model_id>/` | `docs/<nombre_modelo>/` | Adaptar el contrato: cada subcarpeta de `docs/` es un modelo |
 | 2 | `model_card.md` con front matter | `metadata_model.json` | Adaptar el contrato: la model card es el JSON y la App la dibuja como ficha. Es más fiable que parsear front matter |
-| 3 | `lineage.md` con `tables:` | `lineage/*.md` por fase del pipeline | Agregar `phase` a `kc_table_usage`. El formato exacto se define tras ver el mock |
+| 3 | `lineage.md` con `tables:` | Un `lineage/*.md` con una sección por fase y un Mermaid hasta la tabla final | Para dibujar el grafo de dependencias (las tablas X, Y y Z generan A, y A genera B) hacen falta las **entradas y la salida de cada fase**, no solo una lista de tablas. Se propone un front matter `steps: [{phase, inputs[], output}]`. Sin front matter, se infiere del Mermaid con menor confianza. Esto reemplaza `kc_table_usage` por una tabla de aristas `kc_lineage_edges` (de, a, modelo, fase) |
 | 4 | Un solo `api.md` | `technical/*.md`, varios archivos | Indexar cada `.md` como `doc_type = technical`. La App los lista dentro de la pestaña |
 | 5 | `model_id` en minúsculas y estable | Sin estándar de nombres | `model_id` es el nombre de la carpeta tal cual. La App lo codifica en la URL. Renombrar la carpeta equivale a crear un modelo nuevo |
 | 6 | `project` y `battlefield` en el front matter | Pendiente de definir dónde viven | Por definir (pregunta abierta 5) |
@@ -148,7 +149,8 @@ Free Edition no tiene SSO. La validación final se hace en el workspace del banc
 
 **Pantallas**
 
-- **Dashboard.** Por defecto, una fila por proyecto, con un interruptor a una fila por modelo.
+- **Proyectos (inicio).** Cards de proyecto, con filtros por los 5 battlefields y por estado, y búsqueda. La vista **Modelos** es una tabla de todos los modelos.
+- **Linaje global.** Grafo de tablas de todos los proyectos, con vista resumida (fuente → resultado) o detallada (con tablas intermedias), filtro por battlefield y selección que resalta lo que está aguas arriba y aguas abajo.
   Indicadores arriba (proyectos, modelos, en producción, salud media). Filtros por
   battlefield, estado y owner, y búsqueda.
 - **Proyecto.** README, tarjetas de modelos y botón al repo.
