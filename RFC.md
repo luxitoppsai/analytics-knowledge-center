@@ -87,6 +87,53 @@ Proceso de cierre:
 4. Se decide para cada brecha si se ajusta el contrato o la skill de autodocumentación.
 5. Se fija el contrato `kc_schema: 1`, con ejemplos válidos e inválidos.
 
+### 5.1 Cómo son hoy los repos `coaa-*` (descripción de Luis, 2026-11-29)
+
+```text
+<repo>/
+  README.md
+  src/                         # código
+  docs/
+    <nombre_modelo>/           # 1..N modelos por repo, sin estándar de nombres
+      metadata_model.json      # metadata del modelo = model card
+      lineage/*.md             # tablas consumidas por fase: build_universe,
+                               #   make_dataset, make_features, process_model
+      technical/*.md           # documentación técnica generada desde docstrings Sphinx
+```
+
+- Hay unos 60 repos y la cifra sigue creciendo.
+- Cada repo tiene al menos 1 modelo y no hay máximo.
+- El contenido de `metadata_model.json` no está definido: se propone en este RFC.
+
+### 5.2 Brechas contra el contrato de la guía
+
+| # | Guía | Realidad | Propuesta |
+| --- | --- | --- | --- |
+| 1 | `docs/models/<model_id>/` | `docs/<nombre_modelo>/` | Adaptar el contrato: cada subcarpeta de `docs/` es un modelo |
+| 2 | `model_card.md` con front matter | `metadata_model.json` | Adaptar el contrato: la model card es el JSON y la App la dibuja como ficha. Es más fiable que parsear front matter |
+| 3 | `lineage.md` con `tables:` | `lineage/*.md` por fase del pipeline | Agregar `phase` a `kc_table_usage`. El formato exacto se define tras ver el mock |
+| 4 | Un solo `api.md` | `technical/*.md`, varios archivos | Indexar cada `.md` como `doc_type = technical`. La App los lista dentro de la pestaña |
+| 5 | `model_id` en minúsculas y estable | Sin estándar de nombres | `model_id` es el nombre de la carpeta tal cual. La App lo codifica en la URL. Renombrar la carpeta equivale a crear un modelo nuevo |
+| 6 | `project` y `battlefield` en el front matter | Pendiente de definir dónde viven | Por definir (pregunta abierta 5) |
+
+### 5.3 Entorno de pruebas
+
+Databricks Community Edition ya no existe: la reemplazó **Free Edition**, que sí sirve como
+laboratorio con datos mock y para uso no comercial. Lo que confirma la documentación oficial:
+
+- Tiene Jobs, con un máximo de 5 tareas concurrentes.
+- Permite hasta 3 Apps, que se detienen solas a las 24 h.
+- Tiene 1 SQL warehouse 2X-Small y solo cómputo serverless.
+
+Lo que no confirma y hay que probar:
+
+- Si hay file arrival trigger.
+- Si se pueden crear PAT y service principals, porque Free Edition no da acceso a las APIs de
+  cuenta.
+- Si hay acceso desde un CI externo.
+
+Free Edition no tiene SSO. La validación final se hace en el workspace del banco.
+
 *(Esta sección se completa al cerrar la fase 0.)*
 
 ## 6. Propuesta
@@ -144,10 +191,11 @@ Los criterios de cada fase son los de la sección 9 de la guía. Para la fase 0:
 
 ## 11. Preguntas abiertas
 
-1. ¿Cómo son hoy los repos `coaa-*` reales? Ver el cuestionario de la fase 0.2.
-2. ¿Dónde viven los mocks: en carpetas dentro de este repo (`mocks/`) o como repos propios en
-   `luxitoppsai`? Para probar la publicación de la fase 1 hace falta al menos un repo real en
-   GitHub.
-3. ¿Hay un workspace de Databricks propio para probar, o la fase 1 se valida directamente en el
-   banco?
+1. ~~¿Cómo son los repos reales?~~ Respondida en §5.1.
+2. ~~¿Dónde viven los mocks?~~ Decisión: repos propios privados `coaa-mock-*` en `luxitoppsai`.
+3. ~~¿Hay workspace propio?~~ Databricks Free Edition como laboratorio (ver §5.3).
 4. Valores reales del entorno, o dejarlos como variables.
+5. ¿Dónde vive `battlefield` (y el nombre legible del proyecto)?
+6. Si el repo tiene un solo modelo, ¿la carpeta `docs/<modelo>/` existe igual?
+7. ¿Hay un `.md` por fase dentro de `lineage/` o uno solo con secciones? ¿Quién lo genera?
+8. ¿Dónde está el estado del modelo (desarrollo, producción o retirado)? ¿En `metadata_model.json`?
