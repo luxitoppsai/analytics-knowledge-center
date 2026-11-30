@@ -1,0 +1,10 @@
+.env
+.env.*
+*.pem
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.databricks/
+.memory/
+.DS_Store
