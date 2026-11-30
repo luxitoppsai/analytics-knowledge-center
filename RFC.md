@@ -5,7 +5,7 @@ rfc: RFC-001
 estado: aceptado   # borrador | en-revision | aceptado | rechazado | superado
 fecha: 2026-11-29
 fecha_aceptado: 2026-11-29
-fase_actual: 2  # resultados en §6.3; esperando aprobación para la fase 3
+fase_actual: 3  # resultados en §6.4; esperando aprobación para la fase 4
 tags: [rfc, contrato]
 ---
 
@@ -410,6 +410,96 @@ reporta; los PR se abren con `--abrir-prs`.
 - Pendiente para el banco: el target con `run_as` y `permissions` (el grupo del equipo con
   `CAN_USE`), el build del frontend en CI y correr `rollout.sh` sobre la organización real.
 
+Fase 2 aprobada por Luis el 2026-11-30.
+
+### 6.4 Diseño de la fase 3: proyecto, modelo y linaje (2026-11-30)
+
+**Alcance.** Página de proyecto, página de modelo y **linaje global**. El linaje global se adelanta
+de la fase 4 porque usa el mismo grafo que el linaje del modelo. Todo sigue la maqueta aprobada.
+La salud de documentación como pantalla propia, la búsqueda global y el refresco bajo demanda
+siguen en la fase 4.
+
+**Rutas compartibles** (hash, sin servidor de rutas):
+
+| Ruta | Pantalla |
+| --- | --- |
+| `#/p/<repo>[/modelos\|linaje\|readme]` | Proyecto: cabecera, indicadores, alertas y pestañas Modelos (cards), Linaje del proyecto y README |
+| `#/p/<repo>/m/<modelo>[/ficha\|linaje\|tecnica[/<archivo>]]` | Modelo: selector de modelos del proyecto y pestañas Ficha, Linaje y Documentación técnica |
+| `#/linaje[?sel=<tabla>&det=1&bf=<battlefield>]` | Linaje global: vista resumida (fuentes → resultado) o detallada, filtro por battlefield, búsqueda y selección |
+
+Las cards de proyecto y las filas de la tabla de modelos llevan a estas páginas. El botón «Abrir
+repo» lleva a GitHub.
+
+**API** (de solo lectura, con caché de 120 s por clave):
+
+- `/api/catalogo` suma a cada modelo su descripción, sus features, los campos conocidos fuera de
+  columnas (`target`, `frequency`, `trained_at`, `mlflow`) y los campos fuera del contrato.
+- `/api/linaje` devuelve todas las aristas de `kc_lineage_edges`. Hay unos miles como mucho con
+  60 repos, así que se mandan en una sola respuesta.
+- `/api/repos/{repo}/docs` devuelve la lista de documentos (ruta, modelo, tipo y tamaño), sin
+  contenido.
+- `/api/doc?repo=&path=` devuelve el contenido de un documento. Las consultas van con parámetros
+  de la Statement Execution API, nunca concatenando texto.
+- Al SP de la App se le suma `SELECT` sobre `kc_docs` y `kc_lineage_edges` como recursos del
+  bundle.
+
+**Linaje.** El grafo usa el algoritmo de la maqueta: capas por profundidad, orden por baricentro y
+selección que resalta lo que está aguas arriba y aguas abajo, con el panel de quién escribe y quién
+consume cada tabla.
+
+- El tipo de nodo (fuente, intermedia o resultado) y el color del battlefield se calculan con
+  todas las aristas, así una tabla se ve igual en cualquier vista.
+- Si un linaje no declara su tabla de salida, se dibuja un nodo «salida no declarada» del modelo
+  en lugar de perder las aristas.
+- La pestaña Linaje del modelo muestra el grafo, una tabla por fase y el `lineage.md` original
+  renderizado con su Mermaid. El original importa cuando la confianza es «inferido».
+
+**Markdown.** Se usa `react-markdown` con GFM, que no admite HTML crudo y por eso es seguro por
+construcción. Los bloques `mermaid` se dibujan con Mermaid empaquetado en la App (`securityLevel:
+strict`), que se carga solo cuando hace falta.
+
+- Los enlaces relativos a otro `.md` publicado del repo se convierten en rutas de la App. Si el
+  destino no está publicado, se muestra tachado con «no publicado».
+- Los enlaces externos se abren en otra pestaña.
+- Las imágenes se omiten con un aviso, porque la App no lee el Volume (ADR-001).
+
+**Pruebas.** En Python, el armado de modelos y aristas. En el frontend, con Vitest, el grafo
+(vista resumida y detallada, salida no declarada, aguas arriba y abajo) y la resolución de enlaces
+relativos.
+
+**Criterios de aceptación (guía §9, fase 3).**
+
+- Desde el dashboard, un clic lleva al proyecto y de ahí a cada documento de cada modelo.
+- Los enlaces directos se pueden compartir: abrir la URL lleva a la misma pantalla.
+- Un modelo sin linaje, sin ficha o sin documentación técnica muestra un aviso y no un error. Lo
+  prueban los modelos del mock desordenado.
+- El linaje global muestra las dependencias entre proyectos y la selección resalta lo que está
+  aguas arriba y aguas abajo.
+
+#### Resultados de la fase 3 en el laboratorio (2026-11-30)
+
+- Desplegado en la misma App. Se pueden recorrer los proyectos, la página del proyecto (Modelos,
+  Linaje, README) y cada modelo (Ficha, Linaje con grafo, tabla por fase y Mermaid original, y
+  Documentación técnica con navegación entre archivos). Revisado con capturas contra los 3 mocks.
+- Las rutas se pueden compartir, incluidos los modelos con espacios en el nombre
+  (`#/p/coaa-mock-desordenado/m/Modelo%20Cobranza%20Temprana/ficha`).
+- Estados vacíos verificados:
+  - El modelo con JSON inválido muestra un aviso en la ficha.
+  - Los modelos sin documentación técnica muestran «no tiene documentación técnica publicada».
+  - El linaje sin salida declarada se dibuja con un nodo «salida no declarada».
+  - Un documento que no existe responde 404 y la UI muestra el aviso.
+- El SP de la App quedó con `SELECT` sobre las cuatro tablas y nada sobre el Volume.
+  `/api/doc` con un intento de inyección en `repo` devuelve 404, porque las consultas van con
+  parámetros.
+- Pruebas: 14 en Python y 8 en el frontend (Vitest).
+- Ajuste a la decisión: en el linaje inferido, la tabla por fase no repite la salida final en
+  cada fase. Muestra «no declarada (el linaje inferido solo conoce la salida final)».
+- Aprendizajes:
+  - Mermaid 12 limita a 120 px el `div` de cada etiqueta y recorta los nombres largos sin
+    espacios. Se corrige con CSS.
+  - El patrón `src/**` de `sync.include` del bundle también captura las carpetas `src/` de
+    `frontend/node_modules` (se subieron 911 archivos de más). Solo se incluye `app/static/**`.
+
 ## 7. ¿Agente LLM?
 
 No. Publicar, indexar y mostrar documentación son procesos deterministas. La búsqueda global de la
@@ -435,8 +525,8 @@ aprobación de Luis.
 | **0. Descubrimiento y contrato** | 0.1 esqueleto y RFC · 0.2 mocks e informe de brechas · 0.3 pruebas de supuestos en el banco · 0.4 contrato v1 cerrado |
 | 1. Ingesta de punta a punta | DDL, `GRANT`, bundle, `databricks-auth`, workflows, `kc_indexer` con pruebas |
 | 2. Dashboard y despliegue | Dashboard y PRs del workflow mínimo en todos los `coaa-*` (diseño en §6.3) |
-| 3. Proyecto y modelo | README, pestañas por modelo, Mermaid, estados vacíos |
-| 4. Mejoras | Salud de documentación, linaje inverso, búsqueda global |
+| 3. Proyecto y modelo | README, pestañas por modelo, Mermaid, estados vacíos y linaje global (diseño en §6.4) |
+| 4. Mejoras | Salud de documentación, búsqueda global, refresco bajo demanda (el linaje inverso ya está en el panel del grafo) |
 
 ## 10. Criterios de aceptación
 

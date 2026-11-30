@@ -30,7 +30,7 @@ push a main (coaa-*) ──► kc-workflows/publish-docs@v1
 | --- | --- |
 | `src/kc_indexer/` | `contract.py` y `records.py`: lógica pura y probada. `main.py`: entrada y salida con Spark y el Volume |
 | `app/` | La App: `kc_app/main.py` (FastAPI) y `kc_app/data.py` (consultas y armado del catálogo). `app/static/` es el build del frontend y no se versiona |
-| `frontend/` | React + TypeScript + Vite. Compila a `app/static/` |
+| `frontend/` | React + TypeScript + Vite. Compila a `app/static/`. Rutas en `route.ts`, grafo de linaje en `graph.ts`, enlaces de documentos en `links.ts` (con pruebas en `logic.test.ts`) |
 | `sql/ddl.sql` | Tablas del índice. El indexador lo ejecuta al arrancar y es idempotente |
 | `resources/`, `databricks.yml` | Bundle: job `kc-indexer` con el trigger y la App `kc_app` con sus recursos. Target `lab` = Free Edition |
 | `tools/` | `build_app.sh`, `reindexar.sh`, `rollout.sh`, `gen_mocks.py` (repos mock), `validar_entorno.sh` (pruebas de la fase 0.3) |
@@ -41,14 +41,17 @@ El workflow de publicación vive en el repo aparte `luxitoppsai/kc-workflows`.
 ## Operación
 
 ```bash
-uv run --group dev pytest -q                  # pruebas locales
+uv run --group dev pytest -q                  # pruebas locales (indexador y datos de la App)
+(cd frontend && npm test)                     # pruebas del frontend (grafo, enlaces y rutas)
 databricks bundle validate --strict -t lab    # validar
 tools/build_app.sh                            # compilar el frontend en app/static
 databricks bundle deploy -t lab               # desplegar job y App
 databricks bundle run kc_app -t lab           # arrancar la App con el código nuevo
 ```
 
-**La App.** Corre con su propio service principal. Los recursos declarados en
+**La App.** Pantallas: proyectos (`#/`), modelos (`#/modelos`), linaje global (`#/linaje`), proyecto
+(`#/p/<repo>`) y modelo (`#/p/<repo>/m/<modelo>/<ficha|linaje|tecnica>`). Todas las URL se pueden
+compartir. Corre con su propio service principal. Los recursos declarados en
 `resources/kc_app.app.yml` le dan, al desplegar, `CAN_USE` sobre el warehouse y `SELECT` sobre las
 tablas que lee; no tiene acceso al Volume. Para dar acceso al equipo se agrega `CAN_USE` sobre la App
 (`permissions` en el target del banco). Cada llamada a la API deja en el log el usuario y la ruta:

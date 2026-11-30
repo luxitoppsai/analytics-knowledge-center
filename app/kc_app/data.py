@@ -15,11 +15,21 @@ FROM kc_repos
 """
 MODELS_SQL = """
 SELECT repo_name, model_id, model_name, project, battlefield, status, version, model_type,
-       algorithm, framework, owner, metrics_json, has_model_card, has_lineage, lineage_source,
-       tech_status, health, alerts_json
+       algorithm, framework, owner, description, metrics_json, features_json, extra_json,
+       has_model_card, has_lineage, lineage_source, tech_status, health, alerts_json
 FROM kc_models
 """
+EDGES_SQL = """
+SELECT repo_name, model_id, phase, src_table, dst_table, is_final_output, confidence
+FROM kc_lineage_edges
+"""
+DOCS_SQL = """
+SELECT path, model_id, doc_type, size_bytes FROM kc_docs WHERE repo_name = :repo ORDER BY path
+"""
+DOC_SQL = "SELECT content, content_sha FROM kc_docs WHERE repo_name = :repo AND path = :path"
 STATUS_ORDER = ("produccion", "desarrollo", "retirado")
+# Campos del contrato que el indexador guarda en extra_json porque no tienen columna propia.
+CARD_FIELDS = ("target", "frequency", "trained_at", "mlflow")
 
 
 def _num(value):
@@ -62,13 +72,17 @@ def build_catalog(repos: list[dict], models: list[dict], now: datetime, stale_da
     by_repo: dict[str, list[dict]] = {}
     out_models = []
     for m in models:
+        extra = json.loads(m["extra_json"] or "{}")
         model = {
             "repo": m["repo_name"], "id": m["model_id"], "name": _text(m["model_name"]),
             "project": _text(m["project"]), "battlefield": _text(m["battlefield"]),
             "status": _text(m["status"]), "version": _text(m["version"]),
             "type": _text(m["model_type"]), "algorithm": _text(m["algorithm"]),
             "framework": _text(m["framework"]), "owner": _text(m["owner"]),
-            "metrics": json.loads(m["metrics_json"] or "{}"),
+            "description": _text(m["description"]), "metrics": json.loads(m["metrics_json"] or "{}"),
+            "features": json.loads(m["features_json"] or "[]"),
+            "fields": {k: extra[k] for k in CARD_FIELDS if k in extra},
+            "other_fields": {k: v for k, v in extra.items() if k not in CARD_FIELDS and k != "kc_schema"},
             "has_model_card": _flag(m["has_model_card"]), "has_lineage": _flag(m["has_lineage"]),
             "lineage_source": _text(m["lineage_source"]), "tech_status": m["tech_status"],
             "health": _num(m["health"]), "alerts": json.loads(m["alerts_json"] or "[]"),
@@ -99,24 +113,38 @@ def build_catalog(repos: list[dict], models: list[dict], now: datetime, stale_da
     return {"repos": out_repos, "models": out_models, "stale_days": stale_days}
 
 
-def query(sql: str) -> list[dict]:
+def build_lineage(rows: list[dict]) -> list[dict]:
+    """Normaliza las filas de ``kc_lineage_edges`` para el grafo.
+
+    :param rows: Filas tal como llegan del warehouse.
+    :returns: Aristas ``{repo, model, phase, src, dst, final, confidence}``; ``dst`` es ``None``
+        cuando el linaje no declara la tabla que produce la fase.
+    """
+    return [{"repo": r["repo_name"], "model": r["model_id"], "phase": r["phase"], "src": r["src_table"],
+             "dst": _text(r["dst_table"]), "final": _flag(r["is_final_output"]), "confidence": r["confidence"]}
+            for r in rows]
+
+
+def query(sql: str, **params: str) -> list[dict]:
     """Ejecuta una consulta en el warehouse de la App y devuelve las filas como diccionarios.
 
     Usa la identidad de la App (``DATABRICKS_CLIENT_ID``/``SECRET`` inyectados por Databricks Apps,
     o el perfil del CLI en local) y el catálogo y schema de ``KC_CATALOG`` y ``KC_SCHEMA``.
 
-    :param sql: Consulta sin parámetros de usuario.
+    :param sql: Consulta; los valores de usuario van como ``:nombre`` y se pasan en ``params``.
+    :param params: Valores de los parámetros con nombre, siempre como texto.
     :returns: Una lista de filas; los valores llegan como texto o ``None``.
     :raises RuntimeError: Si la consulta termina en un estado distinto de ``SUCCEEDED``.
     """
     from databricks.sdk import WorkspaceClient
-    from databricks.sdk.service.sql import StatementState
+    from databricks.sdk.service.sql import StatementParameterListItem, StatementState
 
     w = WorkspaceClient()
     api = w.statement_execution
     res = api.execute_statement(
         statement=sql, warehouse_id=os.environ["DATABRICKS_WAREHOUSE_ID"],
-        catalog=os.environ["KC_CATALOG"], schema=os.environ["KC_SCHEMA"], wait_timeout="30s")
+        catalog=os.environ["KC_CATALOG"], schema=os.environ["KC_SCHEMA"], wait_timeout="30s",
+        parameters=[StatementParameterListItem(name=k, value=v) for k, v in params.items()] or None)
     # Un warehouse detenido tarda en arrancar: se sigue esperando más allá del wait_timeout.
     while res.status.state in (StatementState.PENDING, StatementState.RUNNING):
         time.sleep(2)
@@ -138,3 +166,27 @@ def load_catalog(now: datetime) -> dict:
     """
     stale_days = int(os.environ.get("KC_STALE_DAYS", "90"))
     return build_catalog(query(REPOS_SQL), query(MODELS_SQL), now, stale_days)
+
+
+def load_lineage() -> list[dict]:
+    """Todas las aristas de linaje del índice."""
+    return build_lineage(query(EDGES_SQL))
+
+
+def load_docs(repo: str) -> list[dict]:
+    """Documentos publicados de un repo, sin contenido.
+
+    :param repo: Nombre del repo.
+    """
+    return [{"path": d["path"], "model": _text(d["model_id"]), "type": d["doc_type"], "size": int(_num(d["size_bytes"]) or 0)}
+            for d in query(DOCS_SQL, repo=repo)]
+
+
+def load_doc(repo: str, path: str) -> dict | None:
+    """Contenido de un documento, o ``None`` si no está en el índice.
+
+    :param repo: Nombre del repo.
+    :param path: Ruta del documento dentro del repo, por ejemplo ``docs/m1/technical/index.md``.
+    """
+    rows = query(DOC_SQL, repo=repo, path=path)
+    return {"path": path, "content": rows[0]["content"], "sha": rows[0]["content_sha"]} if rows else None

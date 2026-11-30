@@ -1,6 +1,7 @@
 // Vista Modelos: tabla de todos los modelos de todos los proyectos.
 import type { Catalog, Model } from "./api";
 import type { Filters } from "./App";
+import { modelHref } from "./route";
 import { BATTLEFIELDS, BfTag, Pills, SearchBox, STATUS_FILTERS, statusInfo, StatusDot } from "./ui";
 
 const firstMetric = (m: Model) => {
@@ -39,7 +40,7 @@ export function Modelos({ cat, f, set }: { cat: Catalog; f: Filters; set: (p: Pa
         {rows.map((m) => {
           const r = repos.get(m.repo);
           return (
-            <div key={m.repo + "/" + m.id} className="grid-row body" title={m.alerts.join("\n") || undefined}>
+            <a key={m.repo + "/" + m.id} className="grid-row body" href={modelHref(m.repo, m.id)} title={m.alerts.join("\n") || undefined}>
               <span style={{ display: "flex", flexDirection: "column", gap: 3, minWidth: 0 }}>
                 <span className="mono ell" style={{ fontSize: 13, fontWeight: 500 }}>{m.id}</span>
                 <span className="ell muted" style={{ fontSize: 12 }}>{m.name ?? "—"}</span>
@@ -51,7 +52,7 @@ export function Modelos({ cat, f, set }: { cat: Catalog; f: Filters; set: (p: Pa
               <span className="ell" style={{ fontSize: 14 }}>{m.algorithm ?? "—"}</span>
               <span style={{ fontSize: 14 }}>{firstMetric(m)}</span>
               <span style={{ fontSize: 13, fontWeight: 600 }}>{Math.round(m.health ?? 0)}%</span>
-            </div>
+            </a>
           );
         })}
         {rows.length === 0 && <div className="empty">Ningún modelo coincide con los filtros.</div>}

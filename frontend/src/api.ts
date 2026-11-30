@@ -1,4 +1,5 @@
-// Tipos de /api/catalogo (app/kc_app/data.py: build_catalog).
+// Tipos y lectura de la API (app/kc_app/main.py). Las respuestas se guardan por URL durante la sesión.
+import { useEffect, useState } from "react";
 
 export type Repo = {
   repo: string;
@@ -29,7 +30,11 @@ export type Model = {
   algorithm: string | null;
   framework: string | null;
   owner: string | null;
+  description: string | null;
   metrics: Record<string, number | string>;
+  features: unknown[];
+  fields: { target?: unknown; frequency?: unknown; trained_at?: unknown; mlflow?: unknown };
+  other_fields: Record<string, unknown>;
   has_model_card: boolean;
   has_lineage: boolean;
   lineage_source: string | null;
@@ -39,9 +44,42 @@ export type Model = {
 };
 
 export type Catalog = { repos: Repo[]; models: Model[]; stale_days: number; generated_at: string };
+export type Edge = { repo: string; model: string; phase: string; src: string; dst: string | null; final: boolean; confidence: string };
+export type Doc = { path: string; model: string | null; type: "readme" | "metadata" | "lineage" | "technical"; size: number };
+export type DocContent = { path: string; content: string; sha: string };
 
-export async function fetchCatalog(): Promise<Catalog> {
-  const res = await fetch("/api/catalogo");
-  if (!res.ok) throw new Error(`El índice respondió ${res.status}`);
-  return res.json();
+const memo = new Map<string, Promise<unknown>>();
+
+function get<T>(url: string): Promise<T> {
+  if (!memo.has(url)) {
+    const p = fetch(url).then(async (res) => {
+      if (!res.ok) throw new Error(res.status === 404 ? "no está publicado" : `la API respondió ${res.status}`);
+      return res.json();
+    });
+    p.catch(() => memo.delete(url)); // un error no queda guardado: el próximo intento vuelve a pedir
+    memo.set(url, p);
+  }
+  return memo.get(url) as Promise<T>;
+}
+
+export const urls = {
+  catalog: "/api/catalogo",
+  lineage: "/api/linaje",
+  docs: (repo: string) => `/api/repos/${encodeURIComponent(repo)}/docs`,
+  doc: (repo: string, path: string) => `/api/doc?${new URLSearchParams({ repo, path })}`,
+};
+
+/** Lee ``url`` (o nada si es ``null``) y devuelve ``{data, error}``. */
+export function useApi<T>(url: string | null): { data: T | null; error: string | null } {
+  const [state, setState] = useState<{ url: string | null; data: T | null; error: string | null }>({ url: null, data: null, error: null });
+  useEffect(() => {
+    if (!url) return;
+    let alive = true;
+    get<T>(url).then(
+      (data) => alive && setState({ url, data, error: null }),
+      (e: Error) => alive && setState({ url, data: null, error: e.message }),
+    );
+    return () => { alive = false; };
+  }, [url]);
+  return state.url === url ? state : { data: null, error: null };
 }

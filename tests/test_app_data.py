@@ -2,7 +2,7 @@
 import json
 from datetime import datetime, timezone
 
-from kc_app.data import build_catalog
+from kc_app.data import build_catalog, build_lineage
 
 NOW = datetime(2026, 11, 30, 12, tzinfo=timezone.utc)
 
@@ -17,7 +17,7 @@ def repo(name, published_at="2026-11-29T20:00:00.000Z", alerts=(), **kw):
 def model(repo_name, model_id, status="produccion", alerts=(), **kw):
     row = {"repo_name": repo_name, "model_id": model_id, "model_name": "Nombre", "project": "P", "battlefield": "an_bminor",
            "status": status, "version": "1.0.0", "model_type": "clasificacion", "algorithm": "", "framework": None,
-           "owner": "equipo", "metrics_json": '{"auc": 0.87}', "has_model_card": "true", "has_lineage": "false",
+           "owner": "equipo", "description": "", "metrics_json": '{"auc": 0.87}', "features_json": None, "extra_json": None, "has_model_card": "true", "has_lineage": "false",
            "lineage_source": None, "tech_status": "ausente", "health": "80.0", "alerts_json": json.dumps(list(alerts))}
     return {**row, **kw}
 
@@ -50,3 +50,22 @@ def test_desactualizado_y_alertas_de_modelos():
 def test_repo_sin_modelos_ni_fecha():
     r = build_catalog([repo("coaa-x", published_at=None, n_models="0")], [], NOW, 90)["repos"][0]
     assert r["status"] is None and r["stale"] is False and r["days_since_publish"] is None and r["n_models"] == 0
+
+
+def test_campos_de_la_ficha_y_fuera_del_contrato():
+    extra = {"kc_schema": 1, "target": "flg", "mlflow": {"version": "7"}, "sponsor": "Gerencia"}
+    m = build_catalog([], [model("coaa-a", "m1", extra_json=json.dumps(extra), features_json='["f1"]')], NOW, 90)["models"][0]
+    assert m["fields"] == {"target": "flg", "mlflow": {"version": "7"}}
+    assert m["other_fields"] == {"sponsor": "Gerencia"}  # kc_schema no se muestra
+    assert m["features"] == ["f1"] and m["description"] is None
+
+
+def test_aristas_sin_salida_declarada():
+    rows = [{"repo_name": "r", "model_id": "m", "phase": "make_dataset", "src_table": "a.b.c", "dst_table": None,
+             "is_final_output": "false", "confidence": "inferido"},
+            {"repo_name": "r", "model_id": "m", "phase": "process_model", "src_table": "a.b.f", "dst_table": "a.b.out",
+             "is_final_output": "true", "confidence": "declarado"}]
+    e = build_lineage(rows)
+    assert e[0]["dst"] is None and e[0]["final"] is False
+    assert e[1] == {"repo": "r", "model": "m", "phase": "process_model", "src": "a.b.f", "dst": "a.b.out",
+                    "final": True, "confidence": "declarado"}

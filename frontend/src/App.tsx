@@ -1,24 +1,32 @@
-// Estructura de la App: barra lateral, rutas por hash (#/ y #/modelos) y carga del catálogo.
+// Estructura de la App: barra lateral, rutas por hash (route.ts) y carga del catálogo y del linaje.
 import { useEffect, useState } from "react";
-import { type Catalog, fetchCatalog } from "./api";
+import { type Catalog, type Edge, urls, useApi } from "./api";
+import { LinajeGlobal } from "./LinajeGlobal";
+import { Modelo } from "./Modelo";
 import { Modelos } from "./Modelos";
+import { Proyecto } from "./Proyecto";
 import { Proyectos } from "./Proyectos";
+import { parseHash } from "./route";
 import { BATTLEFIELDS, bfColor, type StatusFilter } from "./ui";
 
 export type Filters = { bf: "Todos" | (typeof BATTLEFIELDS)[number]; status: StatusFilter; q: string; onlyAlerts: boolean };
 
-const routeOf = () => (location.hash === "#/modelos" ? "modelos" : "proyectos");
-
 export function App() {
-  const [cat, setCat] = useState<Catalog | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [route, setRoute] = useState(routeOf);
+  const { data: cat, error } = useApi<Catalog>(urls.catalog);
+  const [route, setRoute] = useState(() => parseHash(location.hash));
+  const needsLineage = route.view === "linaje" || (route.view !== "proyectos" && route.view !== "modelos" && route.tab === "linaje");
+  const lineage = useApi<Edge[]>(needsLineage ? urls.lineage : null);
   const [f, setF] = useState<Filters>({ bf: "Todos", status: "Todos", q: "", onlyAlerts: false });
   const set = (p: Partial<Filters>) => setF((prev) => ({ ...prev, ...p }));
 
   useEffect(() => {
-    fetchCatalog().then(setCat, (e: Error) => setError(e.message));
-    const onHash = () => setRoute(routeOf());
+    const onHash = () => {
+      const next = parseHash(location.hash);
+      setRoute((prev) => {
+        if (prev.view !== next.view || ("repo" in prev && "repo" in next && prev.repo !== next.repo)) window.scrollTo(0, 0);
+        return next;
+      });
+    };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
@@ -26,7 +34,9 @@ export function App() {
   const nav = [
     { key: "proyectos", href: "#/", label: "Proyectos", count: cat?.repos.length, icon: <path d="M3 3h7.5v7.5H3zM13.5 3H21v7.5h-7.5zM3 13.5h7.5V21H3zM13.5 13.5H21V21h-7.5z" /> },
     { key: "modelos", href: "#/modelos", label: "Modelos", count: cat?.models.length, icon: <path d="M4 6h16M4 12h16M4 18h10" /> },
+    { key: "linaje", href: "#/linaje", label: "Linaje global", count: undefined, icon: <><circle cx="5" cy="6" r="2" /><circle cx="5" cy="18" r="2" /><circle cx="19" cy="12" r="2" /><path d="M7 6c5 0 6 6 10 6M7 18c5 0 6-6 10-6" /></> },
   ];
+  const section = route.view === "proyecto" || route.view === "modelo" ? "proyectos" : route.view;
 
   return (
     <div className="layout">
@@ -45,7 +55,7 @@ export function App() {
         </a>
         <nav aria-label="Secciones" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           {nav.map((n) => (
-            <a key={n.key} className="navbtn" href={n.href} aria-current={route === n.key ? "page" : undefined}>
+            <a key={n.key} className="navbtn" href={n.href} aria-current={section === n.key ? "page" : undefined}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">{n.icon}</svg>
               <span>{n.label}</span>
               <span className="count">{n.count ?? ""}</span>
@@ -73,11 +83,18 @@ export function App() {
           <div className="error">No se pudo cargar el índice: {error}. Reintenta en unos minutos; si sigue, revisa los logs de la App.</div>
         ) : !cat ? (
           <div className="panel empty">Cargando el índice…</div>
-        ) : route === "modelos" ? (
+        ) : route.view === "modelos" ? (
           <Modelos cat={cat} f={f} set={set} />
+        ) : route.view === "linaje" ? (
+          <LinajeGlobal cat={cat} lineage={lineage.data} state={route} />
+        ) : route.view === "proyecto" ? (
+          <Proyecto cat={cat} repo={route.repo} tab={route.tab} lineage={lineage.data} />
+        ) : route.view === "modelo" ? (
+          <Modelo cat={cat} repo={route.repo} model={route.model} tab={route.tab} file={route.file} lineage={lineage.data} />
         ) : (
           <Proyectos cat={cat} f={f} set={set} />
         )}
+        {lineage.error && <div className="error">No se pudo cargar el linaje: {lineage.error}.</div>}
       </main>
     </div>
   );

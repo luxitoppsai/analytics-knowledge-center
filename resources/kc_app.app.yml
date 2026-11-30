@@ -32,3 +32,13 @@ resources:
             securable_type: TABLE
             securable_full_name: ${var.catalog}.${var.schema}.kc_models
             permission: SELECT
+        - name: kc-docs
+          uc_securable:
+            securable_type: TABLE
+            securable_full_name: ${var.catalog}.${var.schema}.kc_docs
+            permission: SELECT
+        - name: kc-lineage-edges
+          uc_securable:
+            securable_type: TABLE
+            securable_full_name: ${var.catalog}.${var.schema}.kc_lineage_edges
+            permission: SELECT

@@ -5,10 +5,10 @@ include:
   - resources/*.yml
 
 sync:
+  # Se sincroniza lo versionado; esto suma el build del frontend, que está en .gitignore.
+  # Ojo: un patrón como `src/**` también captura las carpetas src/ de frontend/node_modules.
   include:
-    - src/**
-    - sql/**
-    - app/static/**   # build del frontend: no se versiona, pero la App lo necesita
+    - app/static/**
 
 variables:
   catalog:

@@ -1,6 +1,7 @@
 // Vista Proyectos: indicadores, tiles por battlefield, filtros y cards (maqueta aprobada).
 import type { Catalog, Model, Repo } from "./api";
 import type { Filters } from "./App";
+import { projectHref } from "./route";
 import { ago, BATTLEFIELDS, bfColor, BfTag, healthColor, matches, Pills, plural, SearchBox, STATUS_FILTERS, statusInfo, StatusDot } from "./ui";
 
 export function Proyectos({ cat, f, set }: { cat: Catalog; f: Filters; set: (p: Partial<Filters>) => void }) {
@@ -79,9 +80,8 @@ function Card({ repo: r, models }: { repo: Repo; models: Model[] }) {
   const order = ["produccion", "desarrollo", "retirado", "otro", "none"].filter((k) => groups.has(k)).map((k) => groups.get(k)!);
   const health = Math.round(r.health ?? 0);
 
-  // Hasta la fase 3 (página de proyecto) la card abre el repo.
   return (
-    <a className="pcard" href={r.url} target="_blank" rel="noreferrer" title={r.alerts.join("\n") || undefined}>
+    <a className="pcard" href={projectHref(r.repo)} title={r.alerts.join("\n") || undefined}>
       <span style={{ display: "flex", alignItems: "center", gap: 8, justifyContent: "space-between" }}>
         <BfTag bf={r.battlefield} />
         <span style={{ display: "flex", gap: 6 }}>
