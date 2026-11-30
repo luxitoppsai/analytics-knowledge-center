@@ -1,0 +1,31 @@
+flowchart LR
+  subgraph GH["GitHub"]
+    R1["coaa-repo-1<br/>README.md + docs/"]
+    R2["coaa-repo-N<br/>README.md + docs/"]
+    WF["kc-workflows<br/>publish-docs.yml@v1<br/>(workflow reutilizable)"]
+  end
+
+  subgraph DBX["Databricks (Unity Catalog: catalog.schema)"]
+    VOL[("Volume kc_raw<br/>repo/sha/ snapshots<br/>_inbox/ señales")]
+    JOB["Job kc-indexer<br/>serverless, Python<br/>file arrival trigger"]
+    subgraph DELTA["Tablas Delta"]
+      T1[("kc_repos")]
+      T2[("kc_models")]
+      T3[("kc_docs")]
+      T4[("kc_lineage_edges")]
+    end
+    WH["SQL warehouse"]
+    APP["Databricks App kc_app<br/>FastAPI + React"]
+  end
+
+  U["Equipo de Analytics<br/>SSO del workspace"]
+
+  R1 -- "push a main<br/>(docs/** o README.md)" --> WF
+  R2 -- "push a main" --> WF
+  WF -- "1. snapshot<br/>2. señal (al final)<br/>SP publicador" --> VOL
+  VOL -- "llega una señal a _inbox/" --> JOB
+  JOB -- "lee snapshot" --> VOL
+  JOB -- "MERGE idempotente<br/>por repo" --> DELTA
+  APP -- "SQL parametrizado<br/>SP de la App" --> WH
+  WH --> DELTA
+  U -- "HTTPS" --> APP

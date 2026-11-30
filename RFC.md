@@ -5,7 +5,7 @@ rfc: RFC-001
 estado: aceptado   # borrador | en-revision | aceptado | rechazado | superado
 fecha: 2026-11-29
 fecha_aceptado: 2026-11-29
-fase_actual: 4  # resultados en §6.5; esperando validación de las preguntas de gobierno
+fase_actual: 4  # cerrada en el laboratorio; siguiente: paso al banco
 tags: [rfc, contrato]
 ---
 
@@ -570,7 +570,7 @@ Más resultados:
   y las rutas).
 - La búsqueda exige al menos 3 caracteres y responde 400 si no los tiene. Un intento de inyección
   no encuentra nada, porque el texto va como parámetro.
-- Pendiente: Luis confirma que G1 a G4 son sus preguntas de gobierno o agrega las que falten.
+- G1 a G4 validadas por Luis el 2026-11-30.
 
 ## 7. ¿Agente LLM?
 
