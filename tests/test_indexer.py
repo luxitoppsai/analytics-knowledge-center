@@ -68,6 +68,7 @@ def test_desordenado_no_rompe(mocks):
     repo, models = r["repos"][0], by_id(r["models"])
     assert set(models) == {"Modelo Cobranza Temprana", "cobranza_tardia", "score_contactabilidad"}
     assert repo["has_readme"] is False
+    assert repo["battlefield"] is None  # "Cobranzas" está fuera del catálogo: no se propaga al proyecto
     alerts = " ".join(json.loads(repo["alerts_json"]))
     assert "README" in alerts and "assets/" in alerts and "notas.md" in alerts
     assert models["Modelo Cobranza Temprana"]["has_model_card"] is False

@@ -11,7 +11,7 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-from kc_indexer.contract import model_health, parse_lineage, parse_metadata, technical_status
+from kc_indexer.contract import BATTLEFIELDS, model_health, parse_lineage, parse_metadata, technical_status
 
 
 def _dumps(obj) -> str:
@@ -122,7 +122,7 @@ def build_records(snapshot: Path, manifest: dict, now: datetime) -> dict[str, li
                    "is_final_output": e["is_final"], "confidence": lin["confidence"], "indexed_at": now} for e in unique.values()]
 
     project, c1 = _majority([m["project"] for m in models])
-    battlefield, c2 = _majority([m["battlefield"] for m in models])
+    battlefield, c2 = _majority([m["battlefield"] for m in models if m["battlefield"] in BATTLEFIELDS])  # solo valores del catálogo
     owner, c3 = _majority([m["owner"] for m in models])
     for name, conflict in (("project", c1), ("battlefield", c2), ("owner", c3)):
         if conflict:

@@ -5,7 +5,7 @@ rfc: RFC-001
 estado: aceptado   # borrador | en-revision | aceptado | rechazado | superado
 fecha: 2026-11-29
 fecha_aceptado: 2026-11-29
-fase_actual: 1
+fase_actual: 2
 tags: [rfc, contrato]
 ---
 
@@ -159,6 +159,24 @@ Pendiente en el banco:
 - npm en CI.
 
 Se entrega un script para correr esas pruebas allá.
+
+#### Resultados de la fase 1 en el laboratorio (2026-11-30)
+
+Se cumplen los 4 criterios de aceptación:
+
+| Criterio | Evidencia |
+| --- | --- |
+| Un push en el piloto deja docs, manifest y señal en el Volume, y en pocos minutos las filas correctas en las 4 tablas | `publish-docs` (kc-workflows@v1) en los 3 mocks. El job se disparó por `FILE_ARRIVAL` unos 3 minutos después y dejó 3 repos, 9 modelos, 34 docs y 31 aristas, con salud 100 / 91,6 / 37,5 |
+| Reprocesar el mismo `sha` no cambia nada | Al republicar `coaa-mock-completo@b9411ab8` el indexador reportó «sin cambios» y `indexed_at` no se movió |
+| Ningún secreto aparece en logs | Client ID y secreto enmascarados (`***`) en los logs de GitHub Actions |
+| Un repo con documentación incompleta no rompe el job | `coaa-mock-desordenado` se indexó con sus alertas: JSON inválido, battlefield y estado fuera de catálogo, sin README. `_failed/` quedó vacío |
+
+Ajustes respecto de la guía, ya aplicados:
+
+- `wait_after_last_change_seconds` debe ser al menos 60.
+- En serverless no hay `__file__` y `sys.exit(0)` falla el job: la raíz del bundle se pasa con
+  `--root ${workspace.file_path}`.
+- El battlefield del proyecto solo toma valores del catálogo.
 
 ### 5.4 Contrato v1
 
