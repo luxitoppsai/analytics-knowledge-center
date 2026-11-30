@@ -28,7 +28,7 @@ GitHub: el único puente es un Volume de Unity Catalog.
 
 ![Vista general de la arquitectura](arquitectura.png)
 
-_Fuente editable del diagrama: [`arquitectura.mmd`](arquitectura.mmd)._
+_Fuente editable del diagrama: [`arquitectura.html`](arquitectura.html) (autocontenida, 1920×1080). La imagen es una captura a 2x de ese archivo._
 
 **En una frase:** un push a `main` en un repo `coaa-*` copia `README.md` y `docs/` al Volume.
 Unos 2 o 3 minutos después, un job convierte esos archivos en cuatro tablas Delta, y la App las

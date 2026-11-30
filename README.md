@@ -203,7 +203,7 @@ el workflow reutilizable vive en otra organización, se indica con
 | `contract/` | JSON Schema de `metadata_model.json` |
 | `tools/` | Ver la tabla siguiente |
 | `tests/` | Pruebas del indexador y de la capa de datos de la App |
-| `docs/` | Arquitectura técnica (`ARQUITECTURA.md`) y diagrama |
+| `docs/` | Arquitectura técnica (`ARQUITECTURA.md`) y diagrama (`arquitectura.png`, generado desde `arquitectura.html`) |
 
 | Herramienta | Uso |
 | --- | --- |
@@ -214,6 +214,22 @@ el workflow reutilizable vive en otra organización, se indica con
 | `tools/gen_mocks.py` | Genera repos de ejemplo para las pruebas |
 
 El workflow reutilizable de publicación vive en el repo aparte `kc-workflows`.
+
+### Qué está en este repo y qué vive fuera
+
+Todo lo que se despliega en Databricks está aquí: el código de la App (backend y frontend), el
+código del job de indexado, el bundle que define el job, la App y los permisos de lectura de la
+App, la definición de las tablas y las herramientas de operación. Fuera de este repo quedan:
+
+| Qué | Dónde vive | Cómo se obtiene o se crea |
+| --- | --- | --- |
+| Frontend compilado (`app/static/`) | Se genera en cada despliegue; no se versiona | `tools/build_app.sh` (el código fuente está en `frontend/`) |
+| Workflow reutilizable de publicación | Repo `kc-workflows` (tag `v1`) | Se versiona allí; los repos `coaa-*` lo llaman con `@v1` |
+| Workflow mínimo de cada repo | `.github/workflows/publish-docs.yml` en cada `coaa-*` | `tools/rollout.sh <org> --abrir-prs` abre el PR que lo agrega |
+| Schema y Volume `kc_raw` | Unity Catalog | Se crean una vez con el SQL del paso 1 de la instalación |
+| Service principal publicador y sus credenciales | Databricks (cuenta o workspace) y GitHub Secrets o Vault | Los crea un administrador; nunca se guardan en el repo |
+| Service principal de la App | Databricks, creado automáticamente con la App | Sus permisos los otorga `bundle deploy` |
+| Datos del índice (tablas `kc_*` y contenido del Volume) | Unity Catalog | Los produce el job; se regeneran con `tools/reindexar.sh` |
 
 ---
 
