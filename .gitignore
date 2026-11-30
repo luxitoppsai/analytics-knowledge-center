@@ -8,3 +8,7 @@ __pycache__/
 .venv/
 *.pem
 *.py[cod]
+
+# Frontend
+node_modules/
+app/static/

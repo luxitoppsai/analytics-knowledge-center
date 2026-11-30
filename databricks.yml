@@ -8,6 +8,7 @@ sync:
   include:
     - src/**
     - sql/**
+    - app/static/**   # build del frontend: no se versiona, pero la App lo necesita
 
 variables:
   catalog:
@@ -15,6 +16,11 @@ variables:
   schema:
     description: Schema del índice (contiene el Volume kc_raw y las tablas kc_*).
     default: knowledge_center
+  app_name:
+    description: Nombre de la App (único en el workspace, máximo 30 caracteres).
+    default: kc-${workspace.current_user.domain_friendly_name}
+  warehouse_id:
+    description: SQL warehouse que usa la App para leer el índice.
 
 targets:
   # Laboratorio: Databricks Free Edition de Luis (perfil del CLI "lab"). Corre como el usuario que despliega.
@@ -24,3 +30,6 @@ targets:
       profile: lab
     variables:
       catalog: workspace
+      warehouse_id:
+        lookup:
+          warehouse: Serverless Starter Warehouse

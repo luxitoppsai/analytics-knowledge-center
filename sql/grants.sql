@@ -13,7 +13,8 @@ GRANT USE SCHEMA, CREATE TABLE, MODIFY, SELECT ON SCHEMA `${catalog}`.`${schema}
 GRANT READ VOLUME, WRITE VOLUME ON VOLUME `${catalog}`.`${schema}`.kc_raw TO `${sp_indexador}`;
 
 -- 3) SP de la App: solo lectura de las tablas. No accede al Volume (ADR-001).
---    Además necesita CAN USE sobre el SQL warehouse, que se declara como recurso de la App en el bundle.
+--    El bundle ya los otorga al desplegar (recursos uc_securable y sql_warehouse de resources/kc_app.app.yml)
+--    si quien despliega puede otorgarlos. Este bloque queda para el caso en que lo haga un administrador.
 GRANT USE CATALOG ON CATALOG `${catalog}` TO `${sp_app}`;
 GRANT USE SCHEMA ON SCHEMA `${catalog}`.`${schema}` TO `${sp_app}`;
 GRANT SELECT ON TABLE `${catalog}`.`${schema}`.kc_repos TO `${sp_app}`;

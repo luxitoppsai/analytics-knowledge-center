@@ -23,16 +23,18 @@ push a main (coaa-*) ──► kc-workflows/publish-docs@v1
                          señal → _processed/ (o _failed/ con el error); borra snapshots viejos
                                    │
                                    ▼
-                         Databricks App (FastAPI + React, fase 2) ──SQL──► Delta
+                         Databricks App kc_app (FastAPI + React) ──SQL warehouse──► Delta
 ```
 
 | Carpeta | Contenido |
 | --- | --- |
 | `src/kc_indexer/` | `contract.py` y `records.py`: lógica pura y probada. `main.py`: entrada y salida con Spark y el Volume |
+| `app/` | La App: `kc_app/main.py` (FastAPI) y `kc_app/data.py` (consultas y armado del catálogo). `app/static/` es el build del frontend y no se versiona |
+| `frontend/` | React + TypeScript + Vite. Compila a `app/static/` |
 | `sql/ddl.sql` | Tablas del índice. El indexador lo ejecuta al arrancar y es idempotente |
-| `resources/`, `databricks.yml` | Bundle: job `kc-indexer` con el trigger. Target `lab` = Free Edition |
-| `tools/` | `gen_mocks.py` (repos mock), `validar_entorno.sh` (pruebas de la fase 0.3) |
-| `tests/` | Pruebas del indexador con los 3 mocks |
+| `resources/`, `databricks.yml` | Bundle: job `kc-indexer` con el trigger y la App `kc_app` con sus recursos. Target `lab` = Free Edition |
+| `tools/` | `build_app.sh`, `reindexar.sh`, `rollout.sh`, `gen_mocks.py` (repos mock), `validar_entorno.sh` (pruebas de la fase 0.3) |
+| `tests/` | Pruebas del indexador con los 3 mocks y del armado del catálogo de la App |
 
 El workflow de publicación vive en el repo aparte `luxitoppsai/kc-workflows`.
 
@@ -41,8 +43,30 @@ El workflow de publicación vive en el repo aparte `luxitoppsai/kc-workflows`.
 ```bash
 uv run --group dev pytest -q                  # pruebas locales
 databricks bundle validate --strict -t lab    # validar
-databricks bundle deploy -t lab               # desplegar (antes de la primera publicación)
+tools/build_app.sh                            # compilar el frontend en app/static
+databricks bundle deploy -t lab               # desplegar job y App
+databricks bundle run kc_app -t lab           # arrancar la App con el código nuevo
 ```
+
+**La App.** Corre con su propio service principal. Los recursos declarados en
+`resources/kc_app.app.yml` le dan, al desplegar, `CAN_USE` sobre el warehouse y `SELECT` sobre las
+tablas que lee; no tiene acceso al Volume. Para dar acceso al equipo se agrega `CAN_USE` sobre la App
+(`permissions` en el target del banco). Cada llamada a la API deja en el log el usuario y la ruta:
+`databricks apps logs <app>`.
+
+Desarrollo local contra el laboratorio (en Mac Intel, `cryptography<46` evita compilarla):
+
+```bash
+cd app && DATABRICKS_CONFIG_PROFILE=lab DATABRICKS_WAREHOUSE_ID=<id> KC_CATALOG=workspace \
+  KC_SCHEMA=knowledge_center uv run --no-project -p 3.11 --with fastapi --with uvicorn \
+  --with 'databricks-sdk>=0.40' --with 'cryptography<46' uvicorn kc_app.main:app --port 8000
+cd frontend && npm run dev                    # http://localhost:5173, /api va al uvicorn local
+```
+
+**Llevar el workflow a todos los repos.** `tools/rollout.sh <org>` reporta cada repo `coaa-*` como
+publicado, sin publicar, con PR abierto o pendiente. Con `--abrir-prs` abre un PR (rama
+`kc/publish-docs`) en los pendientes; nunca hace push a main. Si el workflow reutilizable vive en
+otra organización, se indica con `KC_WORKFLOWS_REPO=<org>/kc-workflows`.
 
 **Reindexar todo (recuperación).** Útil si se perdió una señal, cambió el indexador o se dañaron
 las tablas. Corre el job con `--full`: toma el último snapshot de cada repo del Volume.

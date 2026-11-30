@@ -1,0 +1,2 @@
+# FastAPI y uvicorn vienen en el runtime de Databricks Apps. Se fija el SDK por la Statement Execution API.
+databricks-sdk>=0.40

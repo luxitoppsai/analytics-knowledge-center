@@ -5,7 +5,7 @@ rfc: RFC-001
 estado: aceptado   # borrador | en-revision | aceptado | rechazado | superado
 fecha: 2026-11-29
 fecha_aceptado: 2026-11-29
-fase_actual: 2
+fase_actual: 2  # resultados en §6.3; esperando aprobación para la fase 3
 tags: [rfc, contrato]
 ---
 
@@ -332,6 +332,84 @@ Se sigue la arquitectura de la guía (secciones 2, 5, 6, 7 y 8):
 El diseño detallado de cada pieza se escribe en este RFC al empezar su fase. No se diseña por
 adelantado lo que depende del contrato.
 
+### 6.3 Diseño de la fase 2: App y despliegue (2026-11-30)
+
+**Alcance.** Pantalla Proyectos (cards, indicadores, tiles de battlefield, filtros por estado y
+"con alertas", búsqueda) y vista Modelos (tabla). Es la maqueta aprobada, tema claro. La card de
+proyecto abre el repo en GitHub hasta que exista la página de proyecto (fase 3). Linaje global,
+proyecto y modelo quedan para las fases 3 y 4. No hay tema oscuro (YAGNI).
+
+**Estructura.**
+
+```
+app/                     # source_code_path de la App: solo lo que corre en Databricks
+  kc_app/main.py         # FastAPI: /api/catalogo, /api/salud y los estáticos
+  kc_app/data.py         # capa de datos: SQL al warehouse + armado puro del catálogo
+  requirements.txt
+  static/                # build de Vite (no se versiona, lo genera CI o tools/build_app.sh)
+frontend/                # React + TypeScript + Vite (node_modules fuera de la App)
+```
+
+**API.** Un solo endpoint de lectura, `GET /api/catalogo`, que devuelve
+`{repos, models, stale_days, generated_at}`. Son unas decenas de repos y unos cientos de modelos,
+así que filtros y búsqueda se hacen en el navegador. Las rutas de la fase 3 suman endpoints de
+detalle (`/api/repos/{repo}`, documentos) sin cambiar este.
+
+- `data.py` consulta `kc_repos` y `kc_models` sin `content` ni JSON pesados. Usa la Statement
+  Execution API del SDK de Databricks (ya viene en el runtime de Apps) con parámetros, sin
+  `databricks-sql-connector`.
+- El armado es una función pura (`build_catalog`) con pruebas: tipos, JSON de métricas y alertas,
+  estado del proyecto (producción si al menos un modelo lo está), días desde la publicación y
+  marca de desactualizado (`KC_STALE_DAYS`, 90 por defecto).
+- Caché en memoria de 120 s. El índice cambia con minutos de latencia, así que no hace falta más.
+- Se registra en el log el usuario (`X-Forwarded-Email`) y la ruta de cada llamada a la API, sin
+  contenido.
+
+**Seguridad.** La App corre con su service principal (autorización de app, no on-behalf-of). El
+SP tiene `SELECT` sobre las tablas (`sql/grants.sql`) y `CAN_USE` sobre el warehouse, que se
+declara como recurso en el bundle. El equipo recibe `CAN_USE` sobre la App. No accede al Volume
+(ADR-001). Las fuentes se empaquetan con la App (`@fontsource`), sin CDN.
+
+**Despliegue.** El bundle suma `resources/kc_app.app.yml`, con el nombre en una variable
+(`app_name`, máximo 30 caracteres), el warehouse por `lookup` y catálogo y schema inyectados como
+variables de entorno en `config`. El build del frontend corre antes de `bundle deploy`
+(`tools/build_app.sh`). En el banco lo hace el CI.
+
+**Despliegue a todos los repos.** `tools/rollout.sh <org>` lista los repos `coaa-*` y abre un PR
+con el workflow mínimo en los que no lo tienen (nunca push a main). Al final cruza la lista con
+`kc_repos` y reporta cada repo como publicado, con PR abierto o pendiente. Por defecto solo
+reporta; los PR se abren con `--abrir-prs`.
+
+**Criterios de aceptación (guía §9, fase 2).**
+
+- El dashboard desplegado en el laboratorio lista los 3 repos publicados con sus datos clave, y
+  los filtros y la búsqueda funcionan.
+- `tools/rollout.sh` reporta cada repo `coaa-*` como publicado o pendiente.
+- Pruebas de `build_catalog` en verde. Un usuario sin permisos sobre las tablas entra a la App y
+  ve los datos.
+
+#### Resultados de la fase 2 en el laboratorio (2026-11-30)
+
+- App `kc-lsanchezph` desplegada con el bundle (`bundle deploy` + `bundle run kc_app`).
+  `/api/catalogo` devuelve 3 repos y 9 modelos, con la misma salud que el índice (100 / 91,6 /
+  37,5). La consulta en caliente tarda unos 4 s.
+- Los datos los lee el service principal de la App, no el usuario. Los recursos del bundle le
+  dieron solo `SELECT` sobre `kc_repos` y `kc_models` y `USE_SCHEMA`; no tiene permisos sobre
+  `kc_docs` ni el Volume. Por eso `sql/grants.sql` §3 queda solo para el caso en que un
+  administrador otorgue los permisos.
+- El log registra `acceso user=<email> path=/api/catalogo`.
+- `tools/rollout.sh luxitoppsai`: 3 repos publicados y 1 pendiente (`coaa-mock-sinworkflow`, un
+  mock creado para esta prueba). Con `--abrir-prs` se abrió el PR #1 con el workflow mínimo y el
+  reporte lo marcó como "PR abierto". El PR queda sin fusionar.
+- 12 pruebas en verde (8 del indexador y 4 de `build_catalog`).
+- Aprendizajes:
+  - El primer despliegue de una App nueva puede fallar con "No command to run", porque el cómputo
+    arranca antes de recibir `config.command`. `bundle run` reintenta y queda bien.
+  - Con un 404, `gh api` escribe el cuerpo del error en stdout, así que hay que mirar el código de
+    salida.
+- Pendiente para el banco: el target con `run_as` y `permissions` (el grupo del equipo con
+  `CAN_USE`), el build del frontend en CI y correr `rollout.sh` sobre la organización real.
+
 ## 7. ¿Agente LLM?
 
 No. Publicar, indexar y mostrar documentación son procesos deterministas. La búsqueda global de la
@@ -356,7 +434,7 @@ aprobación de Luis.
 | --- | --- |
 | **0. Descubrimiento y contrato** | 0.1 esqueleto y RFC · 0.2 mocks e informe de brechas · 0.3 pruebas de supuestos en el banco · 0.4 contrato v1 cerrado |
 | 1. Ingesta de punta a punta | DDL, `GRANT`, bundle, `databricks-auth`, workflows, `kc_indexer` con pruebas |
-| 2. Dashboard y despliegue | Dashboard y PRs del workflow mínimo en todos los `coaa-*` |
+| 2. Dashboard y despliegue | Dashboard y PRs del workflow mínimo en todos los `coaa-*` (diseño en §6.3) |
 | 3. Proyecto y modelo | README, pestañas por modelo, Mermaid, estados vacíos |
 | 4. Mejoras | Salud de documentación, linaje inverso, búsqueda global |
 
