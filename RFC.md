@@ -2,9 +2,10 @@
 type: rfc
 proyecto: "analytics-knowledge-center"
 rfc: RFC-001
-estado: borrador   # borrador | en-revision | aceptado | rechazado | superado
+estado: aceptado   # borrador | en-revision | aceptado | rechazado | superado
 fecha: 2026-11-29
-fase_actual: 0
+fecha_aceptado: 2026-11-29
+fase_actual: 0.3
 tags: [rfc, contrato]
 ---
 
@@ -74,18 +75,11 @@ Estas decisiones no se reabren sin una razón técnica concreta.
 **Reglas transversales:** ningún secreto aparece en logs, repos ni archivos; todo proceso es
 idempotente; los cambios en repos del equipo van siempre por pull request.
 
-## 5. Contrato de documentación (abierto, se cierra en la fase 0)
+## 5. Contrato de documentación (cerrado: `kc_schema: 1`, 2026-11-29)
 
-Punto de partida: la sección 4 de la guía. Ahí se definen `docs/models/<model_id>/` con
-`model_card.md`, `lineage.md` y `api.md`, el front matter con `kc_schema` y el `manifest.json`.
-
-Proceso de cierre:
-
-1. Luis describe cómo son hoy los repos reales: estructura, archivos y formato de cada uno.
-2. Se construyen 2 o 3 repos mock fieles a esa descripción, incluidos los casos feos.
-3. Informe de brechas: contrato de la guía contra los mocks.
-4. Se decide para cada brecha si se ajusta el contrato o la skill de autodocumentación.
-5. Se fija el contrato `kc_schema: 1`, con ejemplos válidos e inválidos.
+El contrato se construyó a partir de la descripción de los repos reales (§5.1), con las brechas
+contra la guía (§5.2). La versión vigente es la §5.4. Los ejemplos válidos e inválidos están en
+los repos mock `coaa-mock-*`.
 
 ### 5.1 Cómo son hoy los repos `coaa-*` (descripción de Luis, 2026-11-29)
 
@@ -115,7 +109,7 @@ Proceso de cierre:
 | 3 | `lineage.md` con `tables:` | Un `lineage/*.md` con una sección por fase y un Mermaid hasta la tabla final | Para dibujar el grafo de dependencias (las tablas X, Y y Z generan A, y A genera B) hacen falta las **entradas y la salida de cada fase**, no solo una lista de tablas. Se propone un front matter `steps: [{phase, inputs[], output}]`. Sin front matter, se infiere del Mermaid con menor confianza. Esto reemplaza `kc_table_usage` por una tabla de aristas `kc_lineage_edges` (de, a, modelo, fase) |
 | 4 | Un solo `api.md` | `technical/*.md`, varios archivos | Indexar cada `.md` como `doc_type = technical`. La App los lista dentro de la pestaña |
 | 5 | `model_id` en minúsculas y estable | Sin estándar de nombres | `model_id` es el nombre de la carpeta tal cual. La App lo codifica en la URL. Renombrar la carpeta equivale a crear un modelo nuevo |
-| 6 | `project` y `battlefield` en el front matter | Pendiente de definir dónde viven | Por definir (pregunta abierta 5) |
+| 6 | `project` y `battlefield` en el front matter | No están registrados | Van en `metadata_model.json`, junto con `status`. El proyecto se deriva de sus modelos |
 
 ### 5.3 Entorno de pruebas
 
@@ -135,7 +129,109 @@ Lo que no confirma y hay que probar:
 
 Free Edition no tiene SSO. La validación final se hace en el workspace del banco.
 
-*(Esta sección se completa al cerrar la fase 0.)*
+Luis confirma (2026-11-29) que su Free Edition tiene Apps y Volumes. En el laboratorio, GitHub
+Actions se autentica con un service principal del workspace y sus secretos OAuth M2M guardados
+en GitHub Secrets. En el banco se usa el flujo Vault → SP → PAT. La fase 0.3 lo valida.
+
+### 5.4 Contrato v1
+
+**Descubrimiento**
+
+- `README.md` en la raíz del repo. Es opcional, pero suma salud.
+- Cada subcarpeta directa de `docs/` que contenga al menos uno de estos elementos es un modelo:
+  `metadata_model.json`, `lineage/` o `technical/`. Las demás carpetas (por ejemplo `assets/`) y
+  los archivos sueltos en `docs/` se ignoran y se reportan.
+- `model_id` es el nombre de la carpeta tal cual: único en el repo, sin `/`, con espacios y
+  mayúsculas permitidos. Clave lógica: `(repo, model_id)`. Renombrar la carpeta equivale a crear
+  un modelo nuevo.
+
+**`docs/<model_id>/metadata_model.json`** (la ficha del modelo). El esquema formal está en
+`contract/metadata_model.schema.json`.
+
+| Campo | Tipo | Regla |
+| --- | --- | --- |
+| `kc_schema` | entero | `1`. Si falta, el archivo se trata como formato heredado y se lee igual |
+| `project` | texto | Nombre legible del proyecto |
+| `battlefield` | enum | `an_bminor`, `an_bmayor`, `an_riesgo`, `an_tesore`, `an_coaam` |
+| `model_name` | texto | Nombre legible del modelo |
+| `description` | texto | Propósito en una o dos frases |
+| `status` | enum | `desarrollo`, `produccion`, `retirado` |
+| `version` | texto | Se recomienda semver |
+| `model_type` | texto | Por ejemplo `clasificacion`, `regresion`, `clustering`, `series_tiempo` |
+| `algorithm`, `framework`, `target`, `frequency` | texto | Opcionales |
+| `owner` | texto | Equipo o persona |
+| `features` | lista de textos | Opcional |
+| `metrics` | objeto `{nombre: número}` | Los valores deben ser números, no textos |
+| `trained_at` | fecha ISO-8601 | Opcional |
+| `mlflow` | `{registered_model, version}` o `null` | Opcional |
+
+Obligatorios para v1: `project`, `battlefield`, `model_name` y `status`. El indexador no falla
+si falta alguno o si un valor está fuera del enum: lo registra como alerta. Las claves
+desconocidas se guardan en `extra_json`. Un JSON inválido deja el modelo registrado como "ficha
+ilegible".
+
+**`docs/<model_id>/lineage/lineage.md`** (un único archivo con secciones). Lleva un front matter
+legible por máquina y, en el cuerpo, las secciones por fase y el Mermaid, que la App muestra tal
+cual:
+
+```yaml
+---
+kc_schema: 1
+steps:
+  - phase: build_universe
+    inputs: [catalogo.schema.tabla_x, catalogo.schema.tabla_y]
+    output: catalogo.schema.universo
+  - phase: make_dataset
+    inputs: [catalogo.schema.universo, catalogo.schema.tabla_z]
+    output: catalogo.schema.dataset
+  - phase: make_features
+    inputs: [catalogo.schema.dataset]
+    output: catalogo.schema.features
+  - phase: process_model
+    inputs: [catalogo.schema.features]
+    output: catalogo.schema.rs_resultado   # tabla de resultado de la inferencia
+---
+```
+
+- Las fases canónicas son `build_universe`, `make_dataset`, `make_features` y `process_model`.
+  Si falta una, o si no hay salida de `process_model`, se registra una alerta.
+- Las tablas usan nombre completo `catalogo.schema.tabla`. Si no lo tienen, se registra una
+  alerta.
+- Si no hay front matter (formato heredado), las aristas se infieren del Mermaid y de las
+  secciones, y se marcan con `confidence = inferido`.
+- Si `lineage/` tiene más de un `.md`, se usa `lineage.md` y se registra una alerta.
+
+**`docs/<model_id>/technical/*.md`.** Es la salida de Sphinx en markdown. Se indexan todos los
+archivos y `index.md` va primero. Si un enlace relativo apunta a un archivo no publicado, la
+documentación técnica queda como "incompleta".
+
+**Proyecto (repo).** `project`, `battlefield` y `owner` se derivan del valor mayoritario en sus
+modelos; si hay discrepancia, se registra una alerta. La descripción sale del `manifest.json`
+(descripción del repo en GitHub) o, si no está, del primer párrafo del README.
+
+**Salud de documentación**
+
+- Por modelo: 45 si la ficha es legible, más 35 si tiene linaje, más 20 si la doc técnica está
+  completa (10 si está incompleta).
+- Por proyecto: `0.25 × README + 0.75 × promedio de sus modelos`.
+- Un proyecto queda desactualizado después de 90 días sin publicar.
+
+**Ingesta.** El `manifest.json` es el de la guía (§4). El Volume se organiza así:
+`kc_raw/<repo>/<sha>/{README.md, docs/**, manifest.json}`, la señal va en
+`kc_raw/_inbox/<repo>__<sha>.json`, y el job mueve cada señal a `_processed/` o a `_failed/`
+(ADR-001).
+
+**Tablas Delta en `<catalog>.<schema>`.** Detalle del DDL en la fase 1.
+
+- `kc_repos`: un registro por repo, con datos derivados, salud, `alerts_json` y `last_sha`.
+- `kc_models`: un registro por `(repo, model_id)`, con los campos de la ficha, `metrics_json`,
+  `extra_json`, `lineage_source`, salud y `alerts_json`.
+- `kc_docs`: un registro por `(repo, path)`, con `doc_type` (`readme`, `metadata`, `lineage`,
+  `technical`), `model_id`, `content`, `content_sha` y `size_bytes`.
+- `kc_lineage_edges`: un registro por arista, con `repo`, `model_id`, `phase`, `src_table`,
+  `dst_table`, `is_final_output` y `confidence` (`declarado` o `inferido`). Reemplaza a
+  `kc_table_usage` de la guía y permite el linaje del modelo, del proyecto, el global y el
+  inverso.
 
 ## 6. Propuesta
 
@@ -236,7 +332,10 @@ Los criterios de cada fase son los de la sección 9 de la guía. Para la fase 0:
 2. ~~¿Dónde viven los mocks?~~ Decisión: repos propios privados `coaa-mock-*` en `luxitoppsai`.
 3. ~~¿Hay workspace propio?~~ Databricks Free Edition como laboratorio (ver §5.3).
 4. Valores reales del entorno, o dejarlos como variables.
-5. ¿Dónde vive `battlefield` (y el nombre legible del proyecto)?
-6. Si el repo tiene un solo modelo, ¿la carpeta `docs/<modelo>/` existe igual?
-7. ¿Hay un `.md` por fase dentro de `lineage/` o uno solo con secciones? ¿Quién lo genera?
-8. ¿Dónde está el estado del modelo (desarrollo, producción o retirado)? ¿En `metadata_model.json`?
+5. ~~Battlefield~~ Va en `metadata_model.json` (§5.4).
+6. ~~Un solo modelo~~ Sí, igual tiene su carpeta `docs/<modelo>/`.
+7. ~~Linaje~~ Un `lineage.md` con secciones y Mermaid, más el front matter `steps` del contrato v1.
+8. ~~Estado~~ `status` en `metadata_model.json`.
+9. ¿El Mermaid heredado muestra las tablas intermedias? Sin respuesta: se asume que no, y el
+   indexador infiere con menor confianza. Hay que actualizar la skill de autodocumentación para
+   que emita `steps`.

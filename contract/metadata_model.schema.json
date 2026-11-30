@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/luxitoppsai/analytics-knowledge-center/contract/metadata_model.schema.json",
+  "title": "metadata_model.json (kc_schema 1)",
+  "description": "Ficha de un modelo: docs/<model_id>/metadata_model.json. El indexador valida contra este esquema pero no falla: las violaciones se registran como alertas.",
+  "type": "object",
+  "required": ["project", "battlefield", "model_name", "status"],
+  "properties": {
+    "kc_schema": { "const": 1 },
+    "project": { "type": "string", "minLength": 1 },
+    "battlefield": { "enum": ["an_bminor", "an_bmayor", "an_riesgo", "an_tesore", "an_coaam"] },
+    "model_name": { "type": "string", "minLength": 1 },
+    "description": { "type": "string" },
+    "status": { "enum": ["desarrollo", "produccion", "retirado"] },
+    "version": { "type": "string" },
+    "model_type": { "type": "string" },
+    "algorithm": { "type": "string" },
+    "framework": { "type": "string" },
+    "target": { "type": "string" },
+    "frequency": { "type": "string" },
+    "owner": { "type": "string" },
+    "features": { "type": "array", "items": { "type": "string" } },
+    "metrics": { "type": "object", "additionalProperties": { "type": "number" } },
+    "trained_at": { "type": "string", "format": "date-time" },
+    "mlflow": {
+      "type": ["object", "null"],
+      "properties": {
+        "registered_model": { "type": "string" },
+        "version": { "type": "string" }
+      }
+    }
+  },
+  "additionalProperties": true
+}
