@@ -5,7 +5,7 @@ rfc: RFC-001
 estado: aceptado   # borrador | en-revision | aceptado | rechazado | superado
 fecha: 2026-11-29
 fecha_aceptado: 2026-11-29
-fase_actual: 0.3
+fase_actual: 1
 tags: [rfc, contrato]
 ---
 
@@ -132,6 +132,33 @@ Free Edition no tiene SSO. La validación final se hace en el workspace del banc
 Luis confirma (2026-11-29) que su Free Edition tiene Apps y Volumes. En el laboratorio, GitHub
 Actions se autentica con un service principal del workspace y sus secretos OAuth M2M guardados
 en GitHub Secrets. En el banco se usa el flujo Vault → SP → PAT. La fase 0.3 lo valida.
+
+#### Resultados de la fase 0.3 en el laboratorio (2026-11-30, Free Edition, perfil `lab`)
+
+| # | Prueba | Resultado |
+| --- | --- | --- |
+| 1 | Crear schema `workspace.knowledge_center` y Volume administrado `kc_raw`; escribir y leer archivos | OK |
+| 2 | Crear una tabla Delta y hacer `MERGE` idempotente desde el warehouse 2X-Small | OK |
+| 3 | File arrival trigger sobre `kc_raw/_inbox/` (Volume administrado) con un job serverless | OK. El job arrancó unos 2 minutos después de la llegada del archivo. **El primer archivo después de crear el job no dispara nada**: queda como línea base |
+| 4 | Service principal `kc-lab-publisher` y secreto OAuth M2M creados a nivel de workspace, sin consola de cuenta | OK |
+| 5 | GitHub Actions (runner de GitHub) autenticado con el SP vía OAuth M2M; escritura en el Volume; secretos enmascarados en los logs | OK |
+| 6 | Databricks Apps | Disponible (confirmado por Luis). Quedan 2 de 3 cupos; ya existe `mlopschatai`. El despliegue real se prueba en la fase 2 |
+
+Consecuencias para el diseño:
+
+- El job se despliega **antes** de la primera publicación.
+- El modo `--full` recupera cualquier señal perdida.
+- Las señales nunca se sobrescriben: cada una se llama `<repo>__<sha>.json`.
+
+Pendiente en el banco:
+
+- El flujo Vault → SP → PAT.
+- Los runners self-hosted.
+- La disponibilidad de `actions/checkout` y `databricks/setup-cli` en GitHub Enterprise.
+- El trigger sobre los Volumes del banco.
+- npm en CI.
+
+Se entrega un script para correr esas pruebas allá.
 
 ### 5.4 Contrato v1
 
