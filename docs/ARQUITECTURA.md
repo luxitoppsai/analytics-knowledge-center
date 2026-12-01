@@ -26,9 +26,17 @@ La documentación vive en cada repo `coaa-*`, y el Knowledge Center guarda un re
 lectura. Ese reflejo se actualiza solo con cada push a `main`. Ni el job ni la App hablan con
 GitHub: el único puente es un Volume de Unity Catalog.
 
-![Vista general de la arquitectura](arquitectura.png)
+![Arquitectura de referencia](arquitectura.png)
 
-_Fuente editable del diagrama: [`arquitectura.html`](arquitectura.html) (autocontenida, 1920×1080). La imagen es una captura a 2x de ese archivo._
+Hay dos versiones del diagrama, cada una con una fuente HTML autocontenida (1920×1080). Las imágenes
+son capturas a 2x de esos archivos:
+
+- **Referencia técnica** ([`arquitectura.png`](arquitectura.png), fuente
+  [`arquitectura.html`](arquitectura.html)). Muestra límites, servicios, identidades y conectores
+  con su leyenda.
+- **Resumen para presentaciones** ([`arquitectura-resumen.png`](arquitectura-resumen.png), fuente
+  [`arquitectura-resumen.html`](arquitectura-resumen.html)). Muestra los mismos siete pasos con logos
+  de cada tecnología.
 
 **En una frase:** un push a `main` en un repo `coaa-*` copia `README.md` y `docs/` al Volume.
 Unos 2 o 3 minutos después, un job convierte esos archivos en cuatro tablas Delta, y la App las

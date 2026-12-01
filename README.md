@@ -10,7 +10,9 @@ unos minutos después de cada push a `main`. Nadie tiene que cargar nada a mano.
 
 Arquitectura técnica detallada, con diagramas: [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
 
-![Arquitectura](docs/arquitectura.png)
+![Arquitectura de referencia](docs/arquitectura.png)
+
+Versión resumida para presentaciones: [`docs/arquitectura-resumen.png`](docs/arquitectura-resumen.png).
 
 ---
 
@@ -204,7 +206,7 @@ el workflow reutilizable vive en otra organización, se indica con
 | `tools/` | Ver la tabla siguiente |
 | `tests/` | Pruebas del indexador y de la capa de datos de la App. `gen_mocks.py` genera los repos de ejemplo que usan |
 | `.github/` | CI (`ci.yml`: lint, formato, pruebas y build en cada PR) y Dependabot |
-| `docs/` | Arquitectura técnica (`ARQUITECTURA.md`) y diagrama (`arquitectura.png`, generado desde `arquitectura.html`) |
+| `docs/` | Arquitectura técnica (`ARQUITECTURA.md`), diagrama de referencia (`arquitectura.png`) y versión resumida para presentaciones (`arquitectura-resumen.png`); cada imagen se genera desde su `.html` |
 
 | Herramienta | Uso |
 | --- | --- |
@@ -369,7 +371,8 @@ Variables de entorno de la App:
 3. Si el cambio toca el contrato de documentación, actualizar `contract/`, las pruebas y la
    sección «Cómo se documenta un repo `coaa-*`» de este README.
 4. Si el cambio toca la arquitectura, actualizar `docs/ARQUITECTURA.md` y, si corresponde, el
-   diagrama (`docs/arquitectura.html` y su captura `docs/arquitectura.png`).
+   diagrama (`docs/arquitectura.html` y su captura `docs/arquitectura.png`, y la versión resumida si
+   aplica).
 5. Después del merge, desplegar con los comandos de «Instalación y despliegue».
 
 Dependabot propone cada semana las actualizaciones de dependencias y acciones como PR agrupados.
