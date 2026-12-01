@@ -2,7 +2,7 @@ resources:
   jobs:
     kc_indexer:
       name: kc-indexer
-      description: Indexa la documentación publicada en kc_raw/<repo>/<sha>/ en las tablas kc_* (RFC-001).
+      description: Indexa la documentación publicada en kc_raw/<repo>/<sha>/ en las tablas kc_*.
       # Se dispara cuando llega una señal a _inbox/. El primer archivo tras crear el job no dispara:
       # desplegar antes de la primera publicación, o correr el job a mano con --full.
       trigger:

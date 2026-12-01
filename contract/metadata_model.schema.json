@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/luxitoppsai/analytics-knowledge-center/contract/metadata_model.schema.json",
+  "$id": "urn:knowledge-center:metadata_model:1",
   "title": "metadata_model.json (kc_schema 1)",
   "description": "Ficha de un modelo: docs/<model_id>/metadata_model.json. El indexador valida contra este esquema pero no falla: las violaciones se registran como alertas.",
   "type": "object",

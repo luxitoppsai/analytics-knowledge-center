@@ -1,4 +1,4 @@
-// Salud de la documentación (RFC §6.5): responde G1 (producción y documentación incompleta) y G2 (repos con problemas).
+// Salud de la documentación: producción por battlefield, documentación incompleta y repos con problemas.
 import type { Catalog } from "./api";
 import { summarize } from "./health";
 import { Empty } from "./Markdown";

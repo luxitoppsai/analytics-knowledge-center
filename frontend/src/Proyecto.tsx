@@ -1,4 +1,4 @@
-// Página de proyecto: cabecera, alertas y pestañas Modelos, Linaje del proyecto y README (maqueta aprobada).
+// Página de proyecto: cabecera, alertas y pestañas Modelos, Linaje del proyecto y README.
 import { type Catalog, type Doc, type Edge, type Model, type Repo, urls, useApi } from "./api";
 import { LineageGraph } from "./LineageGraph";
 import { DocView, Empty } from "./Markdown";

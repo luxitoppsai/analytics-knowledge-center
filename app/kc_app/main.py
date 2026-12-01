@@ -1,7 +1,8 @@
 """App del Knowledge Center: API de solo lectura sobre el índice y el frontend compilado."""
+
 import logging
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -44,9 +45,11 @@ def salud() -> dict:
 @app.get("/api/catalogo")
 def catalogo() -> dict:
     """Repos y modelos del índice."""
+
     def load():
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         return {**data.load_catalog(now), "generated_at": now.isoformat()}
+
     return _cached(("catalogo",), load)
 
 

@@ -1,4 +1,4 @@
-// Grafo de linaje: el algoritmo de la maqueta aprobada (capas por profundidad + baricentro).
+// Grafo de linaje: capas por profundidad y orden por baricentro.
 import type { Edge } from "./api";
 
 export type Kind = "fuente" | "intermedia" | "salida" | "sin_salida";

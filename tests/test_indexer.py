@@ -1,14 +1,15 @@
-"""Pruebas del indexador contra los tres repos mock que genera ``tools/gen_mocks.py``."""
-import json
-from datetime import datetime, timezone
+"""Pruebas del indexador contra los repos de ejemplo que genera ``gen_mocks.py``."""
 
-import pytest
+import json
+from datetime import UTC, datetime
 
 import gen_mocks
+import pytest
+
 from kc_indexer.contract import parse_lineage, parse_metadata, technical_status
 from kc_indexer.records import build_records
 
-NOW = datetime(2026, 11, 30, tzinfo=timezone.utc)
+NOW = datetime(2026, 11, 30, tzinfo=UTC)
 
 
 @pytest.fixture(scope="module")
@@ -20,8 +21,15 @@ def mocks(tmp_path_factory):
 
 
 def build(mocks, repo):
-    manifest = {"kc_schema": 1, "repo": repo, "sha": "abc123", "url": f"https://github.com/x/{repo}",
-                "published_at": "2026-11-29T20:00:00Z", "description": "", "topics": []}
+    manifest = {
+        "kc_schema": 1,
+        "repo": repo,
+        "sha": "abc123",
+        "url": f"https://github.com/x/{repo}",
+        "published_at": "2026-11-29T20:00:00Z",
+        "description": "",
+        "topics": [],
+    }
     return build_records(mocks / repo, manifest, NOW)
 
 

@@ -1,8 +1,9 @@
-"""Reglas del contrato de documentación ``kc_schema: 1`` (RFC-001 §5.4).
+"""Reglas del contrato de documentación ``kc_schema: 1``.
 
 Funciones puras: reciben texto y devuelven datos normalizados más una lista de alertas.
 Nunca lanzan excepciones por documentación mal formada; la tolerancia es parte del contrato.
 """
+
 from __future__ import annotations
 
 import json
@@ -15,14 +16,33 @@ STATUSES = ("desarrollo", "produccion", "retirado")
 PHASES = ("build_universe", "make_dataset", "make_features", "process_model")
 REQUIRED = ("project", "battlefield", "model_name", "status")
 KNOWN_KEYS = {
-    "kc_schema", "project", "battlefield", "model_name", "description", "status", "version",
-    "model_type", "algorithm", "framework", "target", "frequency", "owner", "features",
-    "metrics", "trained_at", "mlflow",
+    "kc_schema",
+    "project",
+    "battlefield",
+    "model_name",
+    "description",
+    "status",
+    "version",
+    "model_type",
+    "algorithm",
+    "framework",
+    "target",
+    "frequency",
+    "owner",
+    "features",
+    "metrics",
+    "trained_at",
+    "mlflow",
 }
 
 _FRONT_MATTER = re.compile(r"\A---\s*\n(.*?)\n---\s*\n", re.S)
 _MERMAID = re.compile(r"```mermaid\s*\n(.*?)```", re.S)
-_NODE = re.compile(r'^\s*([A-Za-z_][\w-]*)\s*(?:\[\(\s*"?([^"\])]+)"?\s*\)\]|\[\s*"?([^"\]]+)"?\s*\]|\{\{\s*"?([^"}]+)"?\s*\}\})?\s*$')
+_NODE = re.compile(
+    r"^\s*([A-Za-z_][\w-]*)\s*"  # id del nodo
+    r'(?:\[\(\s*"?([^"\])]+)"?\s*\)\]'  # [("tabla")]  cilindro
+    r'|\[\s*"?([^"\]]+)"?\s*\]'  # [texto]
+    r'|\{\{\s*"?([^"}]+)"?\s*\}\})?\s*$'  # {{texto}}
+)
 _BACKTICK = re.compile(r"`([^`]+)`")
 _MD_LINK = re.compile(r"\]\(([^)#\s]+\.md)(?:#[^)]*)?\)")
 
@@ -47,8 +67,12 @@ def parse_metadata(text: str) -> dict:
     try:
         data = json.loads(text)
     except json.JSONDecodeError as exc:
-        return {"ok": False, "fields": {}, "extra": {},
-                "alerts": [f"metadata_model.json inválido (línea {exc.lineno}): {exc.msg}."]}
+        return {
+            "ok": False,
+            "fields": {},
+            "extra": {},
+            "alerts": [f"metadata_model.json inválido (línea {exc.lineno}): {exc.msg}."],
+        }
     if not isinstance(data, dict):
         return {"ok": False, "fields": {}, "extra": {}, "alerts": ["metadata_model.json no es un objeto JSON."]}
 
@@ -147,9 +171,8 @@ def _infer_from_mermaid(text: str) -> dict:
                 for a in ids[i]:
                     for b in ids[i + 1]:
                         raw.append((a, b, (tags[i] or "").strip() if i < len(tags) else ""))
-        name = lambda nid: labels.get(nid, nid)
         for a, b, tag in raw:
-            la, lb = name(a), name(b)
+            la, lb = labels.get(a, a), labels.get(b, b)
             if tag in PHASES:  # tabla -->|fase| tabla
                 phases.setdefault(tag, {"inputs": [], "output": None})
                 phases[tag]["inputs"].append(la)
@@ -217,8 +240,14 @@ def technical_status(files: dict[str, str]) -> tuple[str, list[str]]:
     """
     if not files:
         return "ausente", ["No tiene documentación técnica."]
-    broken = sorted({link for text in files.values() for link in _MD_LINK.findall(text)
-                     if "://" not in link and link.split("/")[-1] not in files})
+    broken = sorted(
+        {
+            link
+            for text in files.values()
+            for link in _MD_LINK.findall(text)
+            if "://" not in link and link.split("/")[-1] not in files
+        }
+    )
     if broken:
         return "incompleta", ["Documentación técnica incompleta: enlaza archivos no publicados (" + ", ".join(broken) + ")."]
     return "completa", []

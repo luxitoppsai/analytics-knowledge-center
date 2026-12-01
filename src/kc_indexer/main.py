@@ -8,6 +8,7 @@ Uso: ``main.py --root <raíz del bundle> --catalog <c> --schema <s> [--full]``. 
 reindexa el último snapshot de cada repo presente en el Volume, haya o no señales (recuperación).
 ``--root`` es necesario porque en un job serverless el script corre sin ``__file__``.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -15,7 +16,7 @@ import json
 import shutil
 import sys
 import traceback
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 # tabla lógica -> (tabla Delta, columnas clave para el MERGE)
@@ -70,7 +71,7 @@ def index_one(spark, fq: str, root: Path, manifest: dict, force: bool) -> str:
         return f"{repo}@{sha[:8]}: sin cambios"
     from kc_indexer.records import build_records
 
-    records = build_records(snapshot, manifest, datetime.now(timezone.utc))
+    records = build_records(snapshot, manifest, datetime.now(UTC))
     write_repo(spark, fq, repo, records)
     for old in (d for d in (root / repo).iterdir() if d.is_dir() and d.name != sha):
         shutil.rmtree(old)  # conservar solo el snapshot vigente

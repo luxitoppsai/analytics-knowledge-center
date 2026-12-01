@@ -202,7 +202,8 @@ el workflow reutilizable vive en otra organización, se indica con
 | `databricks.yml`, `resources/` | Bundle de Databricks: el job `kc-indexer` y la App `kc_app`, con sus recursos y variables |
 | `contract/` | JSON Schema de `metadata_model.json` |
 | `tools/` | Ver la tabla siguiente |
-| `tests/` | Pruebas del indexador y de la capa de datos de la App |
+| `tests/` | Pruebas del indexador y de la capa de datos de la App. `gen_mocks.py` genera los repos de ejemplo que usan |
+| `.github/` | CI (`ci.yml`: lint, formato, pruebas y build en cada PR) y Dependabot |
 | `docs/` | Arquitectura técnica (`ARQUITECTURA.md`) y diagrama (`arquitectura.png`, generado desde `arquitectura.html`) |
 
 | Herramienta | Uso |
@@ -211,7 +212,6 @@ el workflow reutilizable vive en otra organización, se indica con
 | `tools/reindexar.sh [target]` | Reindexa todo el Volume (el job con `--full`) |
 | `tools/rollout.sh <org> [--abrir-prs]` | Reporta y conecta los repos `coaa-*` |
 | `tools/validar_entorno.sh <perfil> <catalogo> <schema>` | Comprueba un workspace nuevo: schema, Volume, Delta, trigger y credenciales |
-| `tools/gen_mocks.py` | Genera repos de ejemplo para las pruebas |
 
 El workflow reutilizable de publicación vive en el repo aparte `kc-workflows`.
 
@@ -250,11 +250,30 @@ App, la definición de las tablas y las herramientas de operación. Fuera de est
    CREATE VOLUME IF NOT EXISTS <catalog>.<schema>.kc_raw;
    ```
 2. Crear el service principal publicador y otorgar los permisos de `sql/grants.sql`.
-3. Definir el target en `databricks.yml`:
-   - `catalog`, `schema` y `warehouse_id`;
-   - `app_name`, de máximo 30 caracteres;
-   - `run_as` del job;
-   - `permissions` de la App para el grupo del equipo.
+3. Elegir el target y darle valores a sus variables. Los valores no se versionan.
+
+   | Target | Uso | Quién despliega | Acceso a la App |
+   | --- | --- | --- | --- |
+   | `dev` (por defecto) | Desarrollo y pruebas | Una persona, con su perfil del CLI | Solo esa persona |
+   | `prod` | Uso del equipo (`mode: production`) | El service principal de despliegue, idealmente desde CI | El grupo `team_group` |
+
+   | Variable | Obligatoria | Descripción |
+   | --- | --- | --- |
+   | `catalog` | Sí | Catálogo de Unity Catalog del índice |
+   | `schema` | No (`knowledge_center`) | Schema con el Volume `kc_raw` y las tablas `kc_*` |
+   | `warehouse_id` | Sí | SQL warehouse que usa la App |
+   | `app_name` | En `prod` | Nombre de la App: minúsculas, números y guiones, máximo 30 caracteres (en `dev`: `kc-<usuario>`) |
+   | `team_group` | En `prod` | Grupo de usuarios con acceso a la App |
+
+   Se pasan con `--var nombre=valor` o, para no repetirlos, en
+   `.databricks/bundle/<target>/variable-overrides.json` (esa carpeta está en `.gitignore`):
+
+   ```json
+   {"catalog": "<catalog>", "warehouse_id": "<id>", "app_name": "kc-analytics", "team_group": "<grupo>"}
+   ```
+
+   En `prod`, el job corre con la identidad que despliega. Por eso se despliega autenticado como
+   el service principal de despliegue, con los permisos de `sql/grants.sql` §2.
 4. Desplegar, **antes de la primera publicación**: el trigger toma como línea base los archivos
    que ya existen.
    ```bash
@@ -264,9 +283,17 @@ App, la definición de las tablas y las herramientas de operación. Fuera de est
    databricks bundle run kc_app -t <target>
    ```
 
-**Actualizar después de un cambio de código:** los mismos tres últimos comandos.
-`bundle deploy` actualiza el job y la App y le otorga al service principal de la App los permisos
-de lectura. `bundle run kc_app` despliega el código nuevo de la App.
+**Actualizar después de un cambio de código:** los mismos cuatro comandos. `bundle deploy`
+actualiza el job y la App y le otorga al service principal de la App los permisos de lectura.
+`bundle run kc_app` despliega el código nuevo de la App.
+
+**Si el job o la App ya existen** (por ejemplo, se crearon con otra configuración), se enlazan al
+target antes del primer `deploy`, para no duplicarlos:
+
+```bash
+databricks bundle deployment bind kc_indexer <job_id> -t <target> --auto-approve
+databricks bundle deployment bind kc_app <app_name> -t <target> --auto-approve
+```
 
 ---
 
@@ -305,9 +332,11 @@ credenciales vienen de Vault con un PAT de vida corta, no hay nada que rotar en 
 ## Desarrollo local
 
 ```bash
-# Pruebas
-uv run --group dev pytest -q                 # indexador y capa de datos de la App
-(cd frontend && npm ci && npm test)          # grafo, enlaces, rutas y salud
+# Calidad (lo mismo que corre el CI en cada PR)
+uv sync --group dev
+uv run ruff check src app tests && uv run ruff format --check src app tests
+uv run pytest -q                             # indexador y capa de datos de la App
+(cd frontend && npm ci && npm test && npm run build)   # grafo, enlaces, rutas, salud y tipos
 
 # Backend contra un workspace real (usa el perfil del CLI)
 cd app && DATABRICKS_CONFIG_PROFILE=<perfil> DATABRICKS_WAREHOUSE_ID=<id> \
@@ -329,6 +358,21 @@ Variables de entorno de la App:
 | `DATABRICKS_WAREHOUSE_ID` | Warehouse de las consultas. En Databricks lo inyecta el recurso `sql-warehouse` |
 | `KC_CATALOG` y `KC_SCHEMA` | Dónde están las tablas `kc_*` |
 | `KC_STALE_DAYS` | Días sin publicar para marcar un proyecto como desactualizado (90 por defecto) |
+
+---
+
+## Cómo contribuir
+
+1. Trabajar en una rama y abrir un PR contra `main`. Nunca se hace push directo a `main`.
+2. El CI (`.github/workflows/ci.yml`) tiene que pasar: lint y formato de Python (`ruff`),
+   pruebas de Python y del frontend, y build del frontend con chequeo de tipos.
+3. Si el cambio toca el contrato de documentación, actualizar `contract/`, las pruebas y la
+   sección «Cómo se documenta un repo `coaa-*`» de este README.
+4. Si el cambio toca la arquitectura, actualizar `docs/ARQUITECTURA.md` y, si corresponde, el
+   diagrama (`docs/arquitectura.html` y su captura `docs/arquitectura.png`).
+5. Después del merge, desplegar con los comandos de «Instalación y despliegue».
+
+Dependabot propone cada semana las actualizaciones de dependencias y acciones como PR agrupados.
 
 ---
 

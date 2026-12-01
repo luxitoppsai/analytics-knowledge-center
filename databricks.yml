@@ -16,20 +16,32 @@ variables:
   schema:
     description: Schema del índice (contiene el Volume kc_raw y las tablas kc_*).
     default: knowledge_center
-  app_name:
-    description: Nombre de la App (único en el workspace, máximo 30 caracteres).
-    default: kc-${workspace.current_user.domain_friendly_name}
   warehouse_id:
-    description: SQL warehouse que usa la App para leer el índice.
+    description: ID del SQL warehouse que usa la App para leer el índice.
+  app_name:
+    description: Nombre de la App (único en el workspace, minúsculas, números y guiones, máximo 30 caracteres).
+    default: kc-${workspace.current_user.domain_friendly_name}
+  team_group:
+    description: "Obligatoria en prod: grupo de usuarios que puede usar la App. En dev no se usa."
+    default: ""
 
+# Los valores de cada entorno se pasan con --var o en .databricks/bundle/<target>/variable-overrides.json
+# (no versionado). Ver README, "Instalación y despliegue".
 targets:
-  # Laboratorio: Databricks Free Edition de Luis (perfil del CLI "lab"). Corre como el usuario que despliega.
-  lab:
+  # Desarrollo: corre como quien despliega y la App queda solo para esa persona.
+  dev:
     default: true
+
+  # Producción: se despliega autenticado como el service principal de despliegue (por ejemplo,
+  # desde CI). El job corre con esa identidad y el grupo del equipo accede a la App.
+  prod:
+    mode: production
     workspace:
-      profile: lab
-    variables:
-      catalog: workspace
-      warehouse_id:
-        lookup:
-          warehouse: Serverless Starter Warehouse
+      # Carpeta del service principal que despliega: solo esa identidad puede escribirla.
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    resources:
+      apps:
+        kc_app:
+          permissions:
+            - group_name: ${var.team_group}
+              level: CAN_USE

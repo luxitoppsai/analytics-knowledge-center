@@ -1,4 +1,4 @@
-// Resumen de salud de la documentación (RFC §6.5): todo sale del catálogo, sin API nueva.
+// Resumen de salud de la documentación: todo sale del catálogo, sin llamadas extra a la API.
 import type { Catalog, Model, Repo } from "./api";
 import { BATTLEFIELDS } from "./ui";
 

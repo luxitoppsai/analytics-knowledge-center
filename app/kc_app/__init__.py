@@ -1,1 +1,1 @@
-"""Databricks App del Knowledge Center de Analytics (RFC-001 §6.2 y §6.3)."""
+"""Databricks App del Knowledge Center de Analytics: API de solo lectura y frontend compilado."""

@@ -1,4 +1,4 @@
-// Búsqueda global (RFC §6.5): nombres del catálogo y texto de todos los documentos publicados (G3 y G4).
+// Búsqueda global: nombres del catálogo y texto de todos los documentos publicados.
 import { useState } from "react";
 import { type Catalog, useApi } from "./api";
 import { docHref } from "./links";

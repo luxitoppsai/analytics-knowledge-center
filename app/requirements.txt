@@ -1,2 +1,4 @@
-# FastAPI y uvicorn vienen en el runtime de Databricks Apps. Se fija el SDK por la Statement Execution API.
-databricks-sdk>=0.40
+# Dependencias de la App en Databricks (el runtime ya trae Python 3.11). Rangos acotados a la versión mayor.
+fastapi>=0.115,<1
+uvicorn>=0.30,<1
+databricks-sdk>=0.40,<1

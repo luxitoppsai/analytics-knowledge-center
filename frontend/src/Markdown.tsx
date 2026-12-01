@@ -1,4 +1,4 @@
-// Markdown seguro (react-markdown no admite HTML crudo), Mermaid local y enlaces reescritos (RFC §6.4).
+// Markdown seguro (react-markdown no admite HTML crudo), Mermaid local y enlaces reescritos.
 import { isValidElement, type ReactElement, type ReactNode, useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";

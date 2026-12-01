@@ -1,4 +1,4 @@
-// Grafo de linaje con panel de detalle (maqueta aprobada). Sirve al linaje global, de proyecto y de modelo.
+// Grafo de linaje con panel de detalle. Sirve al linaje global, de proyecto y de modelo.
 import { useEffect, useMemo, useRef } from "react";
 import type { Catalog, Edge } from "./api";
 import { graphEdges, isNoOutput, layout, NODE_H, NODE_W, noOutputId, reach, shortName, tableInfo, type Writer } from "./graph";

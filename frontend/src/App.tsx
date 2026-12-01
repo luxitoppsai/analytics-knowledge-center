@@ -18,7 +18,7 @@ export function App() {
   const [route, setRoute] = useState(() => parseHash(location.hash));
   const needsLineage = route.view === "linaje" || ((route.view === "proyecto" || route.view === "modelo") && route.tab === "linaje");
   const [refreshing, setRefreshing] = useState(false);
-  const refresh = async () => { // vacía la caché de la App y vuelve a leer el índice (RFC §6.5)
+  const refresh = async () => { // vacía la caché de la App y vuelve a leer el índice
     setRefreshing(true);
     await fetch("/api/refrescar", { method: "POST" });
     location.reload();

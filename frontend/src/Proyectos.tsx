@@ -1,4 +1,4 @@
-// Vista Proyectos: indicadores, tiles por battlefield, filtros y cards (maqueta aprobada).
+// Vista Proyectos: indicadores, tiles por battlefield, filtros y cards.
 import type { Catalog, Model, Repo } from "./api";
 import type { Filters } from "./App";
 import { projectHref } from "./route";
@@ -71,7 +71,7 @@ export function Proyectos({ cat, f, set }: { cat: Catalog; f: Filters; set: (p: 
 }
 
 function Card({ repo: r, models }: { repo: Repo; models: Model[] }) {
-  // Grupos por estado, en el orden de la maqueta: catálogo primero, luego fuera de catálogo y sin estado.
+  // Grupos por estado: catálogo primero, luego fuera de catálogo y sin estado.
   const groups = new Map<string, Model[]>();
   for (const m of models) {
     const k = statusInfo(m.status).filled ? m.status! : m.status ? "otro" : "none";

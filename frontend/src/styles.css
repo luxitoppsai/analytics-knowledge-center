@@ -1,4 +1,4 @@
-/* Tokens y clases de la maqueta aprobada (docs/maqueta/Main.dc.html), tema claro. */
+/* Tokens de diseño y clases de la interfaz (tema claro). */
 :root {
   --bg: #f3f5f9; --bg2: #eaeef5; --panel: #ffffff; --line: #e1e6ef; --line2: #cbd3e1;
   --text: #0b1220; --muted: #4f5d74; --accent: #3b5bdb; --accentInk: #ffffff;
@@ -58,7 +58,7 @@ button { font-family: inherit; font-size: inherit; color: inherit; cursor: point
 .error { padding: 20px; border-radius: 14px; background: var(--warnBg); color: var(--warnText); border: 1px solid var(--warnLine); }
 a.grid-row { color: var(--text); text-decoration: none; }
 
-/* Fase 3: proyecto, modelo y linaje */
+/* Proyecto, modelo y linaje */
 .page { display: flex; flex-direction: column; gap: 22px; }
 .crumb { color: var(--accent); font-size: 13px; font-weight: 500; text-decoration: none; padding: 6px 0; }
 .crumb:hover { text-decoration: underline; }
@@ -118,7 +118,7 @@ a.pill[aria-pressed="true"] { background: var(--accentSoft); color: var(--text);
    largos sin espacios en líneas que quedan fuera del foreignObject. */
 .mermaid foreignObject > div { max-width: none !important; width: 100% !important; white-space: nowrap !important; }
 
-/* Fase 4: salud y búsqueda */
+/* Salud y búsqueda */
 .bf-row, .fix-row { display: grid; gap: 16px; align-items: center; padding: 12px 20px; border-bottom: 1px solid var(--line); color: var(--text); text-decoration: none; font-size: 14px; }
 .bf-row { grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 0.8fr)) minmax(0, 1.4fr) repeat(3, minmax(0, 0.9fr)); min-width: 980px; }
 .fix-row { grid-template-columns: minmax(0, 1.8fr) minmax(0, 1.6fr) minmax(0, 1.3fr) minmax(0, 1.2fr) minmax(0, 1.6fr) minmax(0, 0.5fr); min-width: 980px; }

@@ -1,4 +1,4 @@
-// Rutas compartibles por hash (RFC §6.4). Cada segmento va codificado: hay modelos con espacios.
+// Rutas compartibles por hash. Cada segmento va codificado: hay modelos con espacios.
 
 export type ProjectTab = "modelos" | "linaje" | "readme";
 export type ModelTab = "ficha" | "linaje" | "tecnica";

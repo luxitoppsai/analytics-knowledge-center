@@ -1,4 +1,4 @@
-// Página de modelo: pestañas Ficha, Linaje y Documentación técnica, con URL compartible (maqueta aprobada).
+// Página de modelo: pestañas Ficha, Linaje y Documentación técnica, con URL compartible.
 import { useState } from "react";
 import { type Catalog, type Doc, type Edge, type Model, urls, useApi } from "./api";
 import { LineageGraph } from "./LineageGraph";

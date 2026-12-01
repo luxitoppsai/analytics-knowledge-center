@@ -3,6 +3,7 @@
 Un snapshot es la carpeta ``kc_raw/<repo>/<sha>/`` con ``README.md``, ``docs/**`` y
 ``manifest.json``. Todo aquí es determinista: misma entrada y mismo ``now`` dan las mismas filas.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -24,9 +25,16 @@ def _read(path: Path) -> str:
 
 def _doc_row(repo: str, root: Path, path: Path, model_id: str | None, doc_type: str, now: datetime) -> dict:
     raw = path.read_bytes()
-    return {"repo_name": repo, "path": path.relative_to(root).as_posix(), "model_id": model_id, "doc_type": doc_type,
-            "content": raw.decode("utf-8", errors="replace"), "content_sha": hashlib.sha256(raw).hexdigest(),
-            "size_bytes": len(raw), "indexed_at": now}
+    return {
+        "repo_name": repo,
+        "path": path.relative_to(root).as_posix(),
+        "model_id": model_id,
+        "doc_type": doc_type,
+        "content": raw.decode("utf-8", errors="replace"),
+        "content_sha": hashlib.sha256(raw).hexdigest(),
+        "size_bytes": len(raw),
+        "indexed_at": now,
+    }
 
 
 def _is_model_dir(d: Path) -> bool:
@@ -106,23 +114,54 @@ def build_records(snapshot: Path, manifest: dict, now: datetime) -> dict[str, li
 
         f = meta["fields"]
         has_lineage = bool(lin["edges"])
-        models.append({
-            "repo_name": repo, "model_id": mid, "model_name": f.get("model_name"), "project": f.get("project"),
-            "battlefield": f.get("battlefield"), "status": f.get("status"), "version": None if f.get("version") is None else str(f.get("version")),
-            "model_type": f.get("model_type"), "algorithm": f.get("algorithm"), "framework": f.get("framework"),
-            "owner": f.get("owner"), "description": f.get("description"),
-            "metrics_json": _dumps(f.get("metrics") or {}), "features_json": _dumps(f.get("features") or []),
-            "extra_json": _dumps({k: v for k, v in f.items() if k in ("target", "frequency", "trained_at", "mlflow", "kc_schema")} | meta["extra"]),
-            "has_model_card": meta["ok"], "has_lineage": has_lineage, "lineage_source": lin["confidence"] if has_lineage else None,
-            "tech_status": tech_state, "health": float(model_health(meta["ok"], has_lineage, tech_state)),
-            "alerts_json": _dumps(alerts), "indexed_at": now,
-        })
+        models.append(
+            {
+                "repo_name": repo,
+                "model_id": mid,
+                "model_name": f.get("model_name"),
+                "project": f.get("project"),
+                "battlefield": f.get("battlefield"),
+                "status": f.get("status"),
+                "version": None if f.get("version") is None else str(f.get("version")),
+                "model_type": f.get("model_type"),
+                "algorithm": f.get("algorithm"),
+                "framework": f.get("framework"),
+                "owner": f.get("owner"),
+                "description": f.get("description"),
+                "metrics_json": _dumps(f.get("metrics") or {}),
+                "features_json": _dumps(f.get("features") or []),
+                "extra_json": _dumps(
+                    {k: v for k, v in f.items() if k in ("target", "frequency", "trained_at", "mlflow", "kc_schema")}
+                    | meta["extra"]
+                ),
+                "has_model_card": meta["ok"],
+                "has_lineage": has_lineage,
+                "lineage_source": lin["confidence"] if has_lineage else None,
+                "tech_status": tech_state,
+                "health": float(model_health(meta["ok"], has_lineage, tech_state)),
+                "alerts_json": _dumps(alerts),
+                "indexed_at": now,
+            }
+        )
         unique = {(e["phase"], e["src"], e["dst"]): e for e in lin["edges"]}  # clave del MERGE
-        edges += [{"repo_name": repo, "model_id": mid, "phase": e["phase"], "src_table": e["src"], "dst_table": e["dst"],
-                   "is_final_output": e["is_final"], "confidence": lin["confidence"], "indexed_at": now} for e in unique.values()]
+        edges += [
+            {
+                "repo_name": repo,
+                "model_id": mid,
+                "phase": e["phase"],
+                "src_table": e["src"],
+                "dst_table": e["dst"],
+                "is_final_output": e["is_final"],
+                "confidence": lin["confidence"],
+                "indexed_at": now,
+            }
+            for e in unique.values()
+        ]
 
     project, c1 = _majority([m["project"] for m in models])
-    battlefield, c2 = _majority([m["battlefield"] for m in models if m["battlefield"] in BATTLEFIELDS])  # solo valores del catálogo
+    battlefield, c2 = _majority(
+        [m["battlefield"] for m in models if m["battlefield"] in BATTLEFIELDS]
+    )  # solo valores del catálogo
     owner, c3 = _majority([m["owner"] for m in models])
     for name, conflict in (("project", c1), ("battlefield", c2), ("owner", c3)):
         if conflict:
@@ -132,11 +171,21 @@ def build_records(snapshot: Path, manifest: dict, now: datetime) -> dict[str, li
     has_readme = readme.is_file()
     avg = sum(m["health"] for m in models) / len(models) if models else 0.0
     repo_row = {
-        "repo_name": repo, "repo_url": manifest.get("url"), "project_name": project or repo, "battlefield": battlefield,
-        "owner": owner, "description": manifest.get("description") or (_readme_summary(_read(readme)) if has_readme else None),
-        "topics": list(manifest.get("topics") or []), "last_sha": manifest.get("sha"),
-        "published_at": datetime.fromisoformat(manifest["published_at"].replace("Z", "+00:00")) if manifest.get("published_at") else None,
-        "indexed_at": now, "n_models": len(models), "has_readme": has_readme,
-        "doc_health_score": round((25 if has_readme else 0) + 0.75 * avg, 1), "alerts_json": _dumps(repo_alerts),
+        "repo_name": repo,
+        "repo_url": manifest.get("url"),
+        "project_name": project or repo,
+        "battlefield": battlefield,
+        "owner": owner,
+        "description": manifest.get("description") or (_readme_summary(_read(readme)) if has_readme else None),
+        "topics": list(manifest.get("topics") or []),
+        "last_sha": manifest.get("sha"),
+        "published_at": datetime.fromisoformat(manifest["published_at"].replace("Z", "+00:00"))
+        if manifest.get("published_at")
+        else None,
+        "indexed_at": now,
+        "n_models": len(models),
+        "has_readme": has_readme,
+        "doc_health_score": round((25 if has_readme else 0) + 0.75 * avg, 1),
+        "alerts_json": _dumps(repo_alerts),
     }
     return {"repos": [repo_row], "models": models, "docs": docs, "edges": edges}

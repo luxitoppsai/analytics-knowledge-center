@@ -1,4 +1,4 @@
--- Knowledge Center de Analytics: permisos mínimos por identidad (GUIA §5, RFC-001).
+-- Knowledge Center de Analytics: permisos mínimos por identidad.
 -- Lo revisa y ejecuta un administrador. Reemplazar ${catalog}, ${schema} y los application_id
 -- de cada service principal (entre backticks).
 

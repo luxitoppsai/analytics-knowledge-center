@@ -1,4 +1,4 @@
-// Piezas visuales y reglas compartidas por las vistas (colores y textos de la maqueta).
+// Piezas visuales y reglas compartidas por las vistas (colores, estados y textos).
 import type { Model, Repo } from "./api";
 
 export const BATTLEFIELDS = ["an_bminor", "an_bmayor", "an_riesgo", "an_tesore", "an_coaam"] as const;

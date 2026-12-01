@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Despliegue del workflow mínimo a todos los repos coaa-* de una organización (RFC-001 §6.3).
+# Despliegue del workflow mínimo a todos los repos coaa-* de una organización.
 #
 # Uso: tools/rollout.sh <org> [--abrir-prs] [target]
 #   Sin --abrir-prs solo reporta. Con --abrir-prs abre un PR (rama kc/publish-docs) en cada repo
@@ -15,7 +15,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 ORG="${1:?Uso: tools/rollout.sh <org> [--abrir-prs] [target]}"
-ABRIR=false; TARGET=lab
+ABRIR=false; TARGET=dev
 for a in "${@:2}"; do [[ "$a" == "--abrir-prs" ]] && ABRIR=true || TARGET="$a"; done
 WF_PATH=.github/workflows/publish-docs.yml
 BRANCH=kc/publish-docs
@@ -25,12 +25,14 @@ CFG=$(databricks bundle validate -t "$TARGET" -o json)
 CAT=$(jq -r .variables.catalog.value <<<"$CFG")
 SCH=$(jq -r .variables.schema.value <<<"$CFG")
 WH=$(jq -r .variables.warehouse_id.value <<<"$CFG")
-PROFILE=$(jq -r .workspace.profile <<<"$CFG")
+# Si el target fija un perfil se usa ese; si no, el del entorno (DATABRICKS_CONFIG_PROFILE o DEFAULT).
+PROFILE=$(jq -r '.workspace.profile // empty' <<<"$CFG")
+if [ -n "$PROFILE" ]; then export DATABRICKS_CONFIG_PROFILE="$PROFILE"; fi
 
 # Repos ya indexados, con su fecha de publicación.
 BODY=$(jq -nc --arg wh "$WH" --arg st "SELECT repo_name, CAST(published_at AS STRING) FROM \`$CAT\`.\`$SCH\`.kc_repos" \
   '{warehouse_id: $wh, statement: $st, wait_timeout: "50s"}')
-INDEXED=$(databricks api post /api/2.0/sql/statements --json "$BODY" --profile "$PROFILE" \
+INDEXED=$(databricks api post /api/2.0/sql/statements --json "$BODY" \
   | jq -r 'if .status.state == "SUCCEEDED" then (.result.data_array // [])[] | @tsv else error("consulta \(.status.state)") end')
 
 workflow_yaml() {

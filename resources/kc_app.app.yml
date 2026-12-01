@@ -1,4 +1,4 @@
-# Databricks App del Knowledge Center (RFC-001 §6.3). Antes de desplegar: tools/build_app.sh
+# Databricks App del Knowledge Center. Antes de desplegar: tools/build_app.sh
 resources:
   apps:
     kc_app:

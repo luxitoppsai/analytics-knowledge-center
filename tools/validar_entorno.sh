@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Fase 0.3: valida en un workspace (laboratorio o banco) los supuestos de infraestructura del
-# Knowledge Center. Solo crea objetos con prefijo kc_ y los borra al final, salvo el schema y el Volume.
+# Valida que un workspace tenga lo que necesita el Knowledge Center: schema, Volume, Delta,
+# file arrival trigger y credenciales. Solo crea objetos con prefijo kc_ y los borra al final, salvo el schema y el Volume.
 #
 # Uso:  tools/validar_entorno.sh <perfil> <catalogo> <schema>
-# Ej.:  tools/validar_entorno.sh lab workspace knowledge_center
+# Ej.:  tools/validar_entorno.sh dev mi_catalogo knowledge_center
 #
 # No usa ni imprime credenciales: se autentica con el perfil del CLI. El flujo Vault → SP → PAT y
-# los runners self-hosted se validan aparte, con un workflow en GitHub Enterprise.
+# los runners self-hosted se validan aparte, con un workflow de prueba en GitHub.
 set -euo pipefail
 P="$1"; CAT="$2"; SCH="$3"
 VOL="/Volumes/$CAT/$SCH/kc_raw"

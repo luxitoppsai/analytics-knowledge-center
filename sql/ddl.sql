@@ -1,4 +1,4 @@
--- Knowledge Center de Analytics: tablas del índice (contrato kc_schema 1, RFC-001 §5.4).
+-- Knowledge Center de Analytics: tablas del índice (contrato kc_schema 1).
 -- Idempotente. El indexador lo ejecuta al arrancar; también se puede correr a mano para revisión.
 -- ${catalog} y ${schema} se reemplazan antes de ejecutar.
 

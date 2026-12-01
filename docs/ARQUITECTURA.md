@@ -74,7 +74,7 @@ analytics-knowledge-center/
 ├── resources/*.yml        # recursos del bundle: job y App
 ├── databricks.yml         # bundle: variables y targets
 ├── contract/              # JSON Schema de metadata_model.json
-└── tools/                 # build_app.sh, reindexar.sh, rollout.sh, validar_entorno.sh, gen_mocks.py
+└── tools/                 # build_app.sh, reindexar.sh, rollout.sh, validar_entorno.sh
 ```
 
 ---
@@ -431,15 +431,16 @@ flowchart LR
 | Identidad | Permisos | Cómo se otorgan |
 | --- | --- | --- |
 | SP publicador | `USE CATALOG`, `USE SCHEMA`, `READ VOLUME`, `WRITE VOLUME` sobre `kc_raw` | `sql/grants.sql` §1, a cargo del administrador |
-| Job `kc-indexer` | Lo anterior más `CREATE TABLE`, `MODIFY` y `SELECT` en el schema | `sql/grants.sql` §2. En el laboratorio corre como el usuario que despliega |
+| Job `kc-indexer` | Lo anterior más `CREATE TABLE`, `MODIFY` y `SELECT` en el schema | `sql/grants.sql` §2. Corre con la identidad que despliega: en `dev` la persona, en `prod` el service principal de despliegue |
 | SP de la App | `SELECT` sobre las 4 tablas y `CAN_USE` sobre el warehouse. **Sin acceso al Volume** | Recursos `uc_securable` y `sql_warehouse` del bundle, que se otorgan al desplegar. `sql/grants.sql` §3 queda para un administrador |
-| Equipo | `CAN_USE` sobre la App. Sin permisos directos sobre datos | `permissions` del target del banco |
+| Equipo | `CAN_USE` sobre la App. Sin permisos directos sobre datos | `permissions` del target `prod` (variable `team_group`) |
 
 Otros controles:
 
 - **Secretos.** Nunca se imprimen ni se versionan, y GitHub los enmascara en los logs.
-  - Laboratorio: OAuth M2M con secretos de 90 días en GitHub Secrets.
-  - Banco: Vault entrega un PAT de vida corta, así que no hay secretos que rotar en GitHub.
+  - Con OAuth M2M, los secretos (de 90 días) se guardan en GitHub Secrets y se rotan.
+  - Con un gestor como Vault que entrega un token de vida corta, no hay secretos que rotar en
+    GitHub.
 - **Lectura.** La App no escribe en ninguna tabla. Todo el SQL usa parámetros con nombre.
 - **Contenido.** No se admite HTML crudo en markdown y Mermaid corre en modo `strict`. Las
   fuentes van empaquetadas (sin CDN) y no se muestran imágenes externas.
@@ -456,14 +457,24 @@ Todo lo de Databricks es código del bundle (`databricks.yml` + `resources/`):
 | Job | `kc_indexer` | Trigger `file_arrival` sobre `_inbox/`, con 60 s de espera y 60 s entre disparos, `max_concurrent_runs: 1` y cola. Serverless con `environment_version: 2` y `pyyaml` |
 | App | `kc_app` | `source_code_path: ../app`. `config.command`: uvicorn. Variables de entorno: `DATABRICKS_WAREHOUSE_ID` (del recurso), `KC_CATALOG`, `KC_SCHEMA` y `KC_STALE_DAYS` |
 
-| Variable | Laboratorio (`lab`) | Banco (por definir) |
+| | `dev` (por defecto) | `prod` |
 | --- | --- | --- |
-| `catalog` | `workspace` | Catálogo del equipo |
-| `schema` | `knowledge_center` (por defecto) | — |
-| `warehouse_id` | `lookup` de «Serverless Starter Warehouse» | Warehouse del equipo |
-| `app_name` | `kc-<usuario>` (máximo 30 caracteres) | Nombre estable, por ejemplo `kc-analytics` |
-| Identidad del job | Usuario que despliega | `run_as` con un service principal |
-| Acceso a la App | Solo el dueño | `permissions`: grupo del equipo con `CAN_USE` |
+| Quién despliega | Una persona, con su perfil del CLI | El service principal de despliegue, por ejemplo desde CI |
+| Carpeta del bundle | `/Workspace/Users/<persona>/.bundle/...` | `/Workspace/Users/<service principal>/.bundle/...` (`mode: production`) |
+| Identidad del job | La persona | El service principal |
+| Acceso a la App | Solo quien despliega | Grupo `team_group` con `CAN_USE` |
+| `app_name` | `kc-<usuario>` por defecto | Nombre estable, definido en la variable |
+
+| Variable | Obligatoria | Descripción |
+| --- | --- | --- |
+| `catalog` | Sí | Catálogo de Unity Catalog del índice |
+| `schema` | No (`knowledge_center`) | Schema con el Volume `kc_raw` y las tablas `kc_*` |
+| `warehouse_id` | Sí | SQL warehouse de la App |
+| `app_name` | En `prod` | Nombre de la App: minúsculas, números y guiones, máximo 30 caracteres |
+| `team_group` | En `prod` | Grupo de usuarios con acceso a la App |
+
+Los valores de cada entorno no se versionan: se pasan con `--var` o se guardan en
+`.databricks/bundle/<target>/variable-overrides.json`.
 
 ```mermaid
 flowchart LR
@@ -513,6 +524,6 @@ Dónde mirar:
   la ejecución serverless. La caché de la App suma hasta 120 s, y «Actualizar ahora» la evita.
 - **Warehouse:** si estaba detenido, la primera consulta tarda lo que tarde en arrancar. La App
   espera sin dar error.
-- **Laboratorio (Databricks Free Edition):** 3 Apps como máximo (se apagan a las 24 h), 5 tareas
-  de job concurrentes y un warehouse 2X-Small.
+- **Databricks Free Edition (si se usa para pruebas):** 3 Apps como máximo (se apagan a las
+  24 h), 5 tareas de job concurrentes y un warehouse 2X-Small.
 
