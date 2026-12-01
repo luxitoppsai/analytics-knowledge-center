@@ -82,7 +82,7 @@ def assemble(per_repo: list[dict], now: datetime) -> dict:
     :param per_repo: Resultados de :func:`build_records`, uno por repo.
     :param now: Instante en que se arma el índice.
     :returns: ``{generated_at, repos, models, docs, edges}``. Las fechas van en ISO 8601 y se
-        descartan las columnas ``indexed_at``, que solo tenían sentido en Delta.
+        descartan las columnas ``indexed_at``: la fecha del índice es ``generated_at``.
     """
 
     def clean(row: dict) -> dict:

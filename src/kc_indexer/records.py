@@ -1,7 +1,7 @@
-"""Convierte un snapshot publicado de un repo en las filas de las tablas del índice.
+"""Convierte la documentación de un repo en los registros del índice.
 
-Un snapshot es la carpeta ``kc_raw/<repo>/<sha>/`` con ``README.md``, ``docs/**`` y
-``manifest.json``. Todo aquí es determinista: misma entrada y mismo ``now`` dan las mismas filas.
+La entrada es una carpeta con ``README.md`` y ``docs/**`` (el clon parcial del repo) más su
+manifest. Todo aquí es determinista: misma entrada y mismo ``now`` dan los mismos registros.
 """
 
 from __future__ import annotations
@@ -62,10 +62,11 @@ def _readme_summary(text: str) -> str | None:
 
 
 def build_records(snapshot: Path, manifest: dict, now: datetime) -> dict[str, list[dict]]:
-    """Construye las filas de ``kc_repos``, ``kc_models``, ``kc_docs`` y ``kc_lineage_edges``.
+    """Construye los registros de repos, modelos, documentos y aristas de linaje de un repo.
 
-    :param snapshot: Carpeta del snapshot (contiene ``docs/`` y opcionalmente ``README.md``).
-    :param manifest: Contenido de ``manifest.json`` publicado por el workflow.
+    :param snapshot: Carpeta con ``docs/`` y opcionalmente ``README.md``.
+    :param manifest: Datos del repo (``repo``, ``sha``, ``url``, ``published_at``, ...), ver
+        :func:`kc_indexer.build.fetch`.
     :param now: Marca de tiempo de indexado, inyectada para que el resultado sea reproducible.
     :returns: ``{"repos": [...], "models": [...], "docs": [...], "edges": [...]}``.
     """
@@ -143,7 +144,7 @@ def build_records(snapshot: Path, manifest: dict, now: datetime) -> dict[str, li
                 "indexed_at": now,
             }
         )
-        unique = {(e["phase"], e["src"], e["dst"]): e for e in lin["edges"]}  # clave del MERGE
+        unique = {(e["phase"], e["src"], e["dst"]): e for e in lin["edges"]}  # sin aristas duplicadas
         edges += [
             {
                 "repo_name": repo,

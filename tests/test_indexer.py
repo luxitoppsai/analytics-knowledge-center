@@ -91,7 +91,7 @@ def test_determinista(mocks):
     assert build(mocks, "coaa-mock-completo") == build(mocks, "coaa-mock-completo")
 
 
-def test_claves_unicas_para_merge(mocks):
+def test_claves_unicas(mocks):
     for repo in ("coaa-mock-completo", "coaa-mock-multimodelo", "coaa-mock-desordenado"):
         r = build(mocks, repo)
         keys = [(e["model_id"], e["phase"], e["src_table"], e["dst_table"]) for e in r["edges"]]
