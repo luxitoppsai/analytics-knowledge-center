@@ -1,0 +1,62 @@
+# Arma el índice con la documentación de los repos <prefijo>* y despliega la App con él adentro.
+# No usa Unity Catalog: el índice viaja en app/data/index.json.
+#
+# Se dispara con un horario, a mano (Actions → kc-refresh → Run workflow) o con un aviso de un repo
+# documentado (repository_dispatch de tipo kc-docs). Dos disparos seguidos se encolan y el último
+# gana. Si algún repo falla, no se despliega y la App conserva el índice anterior.
+#
+# Configuración del repo (Settings → Secrets and variables → Actions); ver README:
+#   secrets   KC_GITHUB_TOKEN           lectura de los repos <prefijo>* (PAT de cuenta de servicio o vía Vault)
+#             DATABRICKS_CLIENT_ID      service principal de despliegue (OAuth M2M)
+#             DATABRICKS_CLIENT_SECRET
+#   variables DATABRICKS_HOST           URL del workspace. Sin ella el workflow no corre.
+#             KC_TEAM_GROUP             grupo que usa la App
+#             KC_OWNER, KC_REPO_PREFIX, KC_APP_NAME, KC_TARGET, KC_RUNNER   opcionales
+name: kc-refresh
+on:
+  schedule:
+    - cron: "0 12-23 * * 1-5" # cada hora en días hábiles (UTC); ajustar al horario del equipo
+  workflow_dispatch:
+  repository_dispatch:
+    types: [kc-docs]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kc-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: vars.DATABRICKS_HOST != ''
+    runs-on: ${{ vars.KC_RUNNER || 'ubuntu-latest' }}
+    env:
+      DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+      DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
+      DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+      BUNDLE_VAR_app_name: ${{ vars.KC_APP_NAME || 'knowledge-center' }}
+      BUNDLE_VAR_team_group: ${{ vars.KC_TEAM_GROUP }}
+      TARGET: ${{ vars.KC_TARGET || 'prod' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: databricks/setup-cli@e1dad86b08f6ea07707aea128ec4bfa76af8db55 # v1.28.0
+
+      - name: Armar el índice
+        env:
+          GH_TOKEN: ${{ secrets.KC_GITHUB_TOKEN }}
+        run: tools/build_index.sh "${{ vars.KC_OWNER || github.repository_owner }}" "${{ vars.KC_REPO_PREFIX || 'coaa-' }}"
+
+      - name: Compilar el frontend
+        run: tools/build_app.sh
+
+      - name: Desplegar la App
+        run: |
+          databricks bundle deploy -t "$TARGET" --auto-approve
+          databricks bundle run kc_app -t "$TARGET"

@@ -5,19 +5,13 @@ include:
   - resources/*.yml
 
 sync:
-  # Se sincroniza lo versionado; esto suma el build del frontend, que está en .gitignore.
+  # Se sincroniza lo versionado; esto suma el build del frontend y el índice, que están en .gitignore.
   # Ojo: un patrón como `src/**` también captura las carpetas src/ de frontend/node_modules.
   include:
     - app/static/**
+    - app/data/**
 
 variables:
-  catalog:
-    description: Catálogo de Unity Catalog del índice.
-  schema:
-    description: Schema del índice (contiene el Volume kc_raw y las tablas kc_*).
-    default: knowledge_center
-  warehouse_id:
-    description: ID del SQL warehouse que usa la App para leer el índice.
   app_name:
     description: Nombre de la App (único en el workspace, minúsculas, números y guiones, máximo 30 caracteres).
     default: kc-${workspace.current_user.domain_friendly_name}
@@ -32,8 +26,8 @@ targets:
   dev:
     default: true
 
-  # Producción: se despliega autenticado como el service principal de despliegue (por ejemplo,
-  # desde CI). El job corre con esa identidad y el grupo del equipo accede a la App.
+  # Producción: se despliega autenticado como el service principal de despliegue (el workflow
+  # kc-refresh). Esa identidad es dueña de la App y el grupo del equipo la usa.
   prod:
     mode: production
     workspace:

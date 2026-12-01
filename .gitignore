@@ -12,3 +12,4 @@ __pycache__/
 # Frontend
 node_modules/
 app/static/
+app/data/

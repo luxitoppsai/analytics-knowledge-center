@@ -1,44 +1,14 @@
-# Databricks App del Knowledge Center. Antes de desplegar: tools/build_app.sh
+# Databricks App del Knowledge Center. Antes de desplegar: tools/build_index.sh y tools/build_app.sh
+# (en CI lo hace el workflow kc-refresh). No usa Unity Catalog ni SQL warehouse: el índice viaja
+# dentro de la App, en data/index.json.
 resources:
   apps:
     kc_app:
       name: ${var.app_name}
-      description: Knowledge Center de Analytics (solo lectura sobre el índice kc_*).
+      description: Knowledge Center de Analytics (solo lectura sobre la documentación de los repos).
       source_code_path: ../app
       config:
         command: ["uvicorn", "kc_app.main:app", "--host", "0.0.0.0", "--port", "8000"]
         env:
-          - name: DATABRICKS_WAREHOUSE_ID
-            value_from: sql-warehouse
-          - name: KC_CATALOG
-            value: ${var.catalog}
-          - name: KC_SCHEMA
-            value: ${var.schema}
           - name: KC_STALE_DAYS
             value: "90"
-      # Cada recurso le da al service principal de la App el permiso mínimo al desplegar.
-      resources:
-        - name: sql-warehouse
-          sql_warehouse:
-            id: ${var.warehouse_id}
-            permission: CAN_USE
-        - name: kc-repos
-          uc_securable:
-            securable_type: TABLE
-            securable_full_name: ${var.catalog}.${var.schema}.kc_repos
-            permission: SELECT
-        - name: kc-models
-          uc_securable:
-            securable_type: TABLE
-            securable_full_name: ${var.catalog}.${var.schema}.kc_models
-            permission: SELECT
-        - name: kc-docs
-          uc_securable:
-            securable_type: TABLE
-            securable_full_name: ${var.catalog}.${var.schema}.kc_docs
-            permission: SELECT
-        - name: kc-lineage-edges
-          uc_securable:
-            securable_type: TABLE
-            securable_full_name: ${var.catalog}.${var.schema}.kc_lineage_edges
-            permission: SELECT

@@ -112,3 +112,33 @@ def test_tecnica():
     assert technical_status({}) == ("ausente", ["No tiene documentación técnica."])
     state, _ = technical_status({"index.md": "[a](a.md) [b](b.md)", "a.md": "x"})
     assert state == "incompleta"
+
+
+def test_indice_de_punta_a_punta(mocks, tmp_path, monkeypatch):
+    """El JSON que arma kc_indexer.build es el que sirve la App, endpoint por endpoint."""
+    from fastapi.testclient import TestClient
+    from kc_app import data
+    from kc_app.main import app
+
+    from kc_indexer.build import assemble
+
+    repos = ("coaa-mock-completo", "coaa-mock-multimodelo", "coaa-mock-desordenado")
+    index = assemble([build(mocks, r) for r in repos], NOW)
+    assert "indexed_at" not in index["docs"][0] and index["repos"][0]["published_at"].startswith("2026-11-29")
+    path = tmp_path / "index.json"
+    path.write_text(json.dumps(index, ensure_ascii=False), encoding="utf-8")
+    monkeypatch.setenv("KC_INDEX", str(path))
+    data.index.cache_clear()
+    api = TestClient(app)
+
+    assert api.get("/api/salud").json() == {"ok": True, "generated_at": NOW.isoformat()}
+    cat = api.get("/api/catalogo").json()
+    assert len(cat["repos"]) == 3 and len(cat["models"]) == 9 and cat["generated_at"] == NOW.isoformat()
+    assert {e["repo"] for e in api.get("/api/linaje").json()} == set(repos)
+    docs = api.get("/api/repos/coaa-mock-completo/docs").json()
+    assert docs[0]["path"] == "README.md" and docs == sorted(docs, key=lambda d: d["path"])
+    assert api.get("/api/doc", params={"repo": "coaa-mock-completo", "path": "README.md"}).json()["content"]
+    assert api.get("/api/doc", params={"repo": "coaa-mock-completo", "path": "no.md"}).status_code == 404
+    assert api.get("/api/buscar", params={"q": "HM_TRX"}).json()
+    assert api.get("/api/buscar", params={"q": "ab"}).status_code == 400
+    data.index.cache_clear()

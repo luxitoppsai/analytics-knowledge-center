@@ -17,12 +17,6 @@ export function App() {
   const { data: cat, error } = useApi<Catalog>(urls.catalog);
   const [route, setRoute] = useState(() => parseHash(location.hash));
   const needsLineage = route.view === "linaje" || ((route.view === "proyecto" || route.view === "modelo") && route.tab === "linaje");
-  const [refreshing, setRefreshing] = useState(false);
-  const refresh = async () => { // vacía la caché de la App y vuelve a leer el índice
-    setRefreshing(true);
-    await fetch("/api/refrescar", { method: "POST" });
-    location.reload();
-  };
   const lineage = useApi<Edge[]>(needsLineage ? urls.lineage : null);
   const [f, setF] = useState<Filters>({ bf: "Todos", status: "Todos", q: "", onlyAlerts: false });
   const set = (p: Partial<Filters>) => setF((prev) => ({ ...prev, ...p }));
@@ -83,11 +77,8 @@ export function App() {
           ))}
         </div>
         <span className="muted" style={{ marginTop: "auto", padding: "0 6px", fontSize: 12 }}>
-          Se actualiza con cada push a main.
-          {cat && <> Índice leído {new Date(cat.generated_at).toLocaleString("es")}.</>}
-          <button className="pill" style={{ marginTop: 10, width: "100%", justifyContent: "center" }} onClick={refresh} disabled={refreshing}>
-            {refreshing ? "Actualizando…" : "Actualizar ahora"}
-          </button>
+          Se arma desde los repos y se despliega solo.
+          {cat && <> Índice del {new Date(cat.generated_at).toLocaleString("es")}.</>}
         </span>
       </aside>
 

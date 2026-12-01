@@ -1,38 +1,18 @@
-"""Capa de datos de la App: lee el índice Delta por el SQL warehouse y arma el catálogo.
+"""Capa de datos de la App: lee el índice (``data/index.json``) y arma las respuestas de la API.
 
-La lectura (:func:`load_catalog`) depende de Databricks; el armado (:func:`build_catalog`) es
-puro y se prueba sin conexión.
+El índice lo genera ``kc_indexer.build`` y viaja dentro de la App en cada despliegue. Se carga una
+sola vez, al primer uso, y todo se responde desde memoria. Las funciones ``build_*`` son puras.
 """
 
 import json
 import os
-import time
 from datetime import datetime
+from functools import cache
+from pathlib import Path
 
-REPOS_SQL = """
-SELECT repo_name, repo_url, project_name, battlefield, owner, description, published_at,
-       n_models, has_readme, doc_health_score, alerts_json
-FROM kc_repos
-"""
-MODELS_SQL = """
-SELECT repo_name, model_id, model_name, project, battlefield, status, version, model_type,
-       algorithm, framework, owner, description, metrics_json, features_json, extra_json,
-       has_model_card, has_lineage, lineage_source, tech_status, health, alerts_json
-FROM kc_models
-"""
-EDGES_SQL = """
-SELECT repo_name, model_id, phase, src_table, dst_table, is_final_output, confidence
-FROM kc_lineage_edges
-"""
-DOCS_SQL = """
-SELECT path, model_id, doc_type, size_bytes FROM kc_docs WHERE repo_name = :repo ORDER BY path
-"""
-DOC_SQL = "SELECT content, content_sha FROM kc_docs WHERE repo_name = :repo AND path = :path"
-SEARCH_SQL = """
-SELECT repo_name, path, model_id, doc_type, content FROM kc_docs
-WHERE instr(lower(content), lower(:q)) > 0 OR instr(lower(path), lower(:q)) > 0
-LIMIT 200
-"""
+INDEX_PATH = Path(__file__).resolve().parent.parent / "data" / "index.json"
+MAX_HITS = 200
+
 SNIPPET = 80  # caracteres a cada lado de la primera aparición
 STATUS_ORDER = ("produccion", "desarrollo", "retirado")
 # Campos del contrato que el indexador guarda en extra_json porque no tienen columna propia.
@@ -40,7 +20,7 @@ CARD_FIELDS = ("target", "frequency", "trained_at", "mlflow")
 
 
 def _num(value):
-    """Convierte el texto que devuelve la Statement Execution API en número, o ``None``."""
+    """Convierte un valor numérico (o su texto) en ``float``, o ``None`` si está vacío."""
     return None if value in (None, "") else float(value)
 
 
@@ -70,7 +50,7 @@ def _project_status(statuses: list[str | None]) -> str | None:
 def build_catalog(repos: list[dict], models: list[dict], now: datetime, stale_days: int) -> dict:
     """Arma la respuesta de ``/api/catalogo`` a partir de las filas del índice.
 
-    :param repos: Filas de ``kc_repos`` (valores como texto, tal como llegan del warehouse).
+    :param repos: Filas de ``kc_repos`` (como las escribe el indexador).
     :param models: Filas de ``kc_models``.
     :param now: Instante de referencia, con zona horaria, para los días desde la publicación.
     :param stale_days: Días sin publicar a partir de los cuales un proyecto está desactualizado.
@@ -142,7 +122,7 @@ def build_catalog(repos: list[dict], models: list[dict], now: datetime, stale_da
 def build_lineage(rows: list[dict]) -> list[dict]:
     """Normaliza las filas de ``kc_lineage_edges`` para el grafo.
 
-    :param rows: Filas tal como llegan del warehouse.
+    :param rows: Filas de aristas del índice.
     :returns: Aristas ``{repo, model, phase, src, dst, final, confidence}``; ``dst`` es ``None``
         cuando el linaje no declara la tabla que produce la fase.
     """
@@ -193,67 +173,37 @@ def build_hits(rows: list[dict], q: str) -> list[dict]:
     return hits
 
 
-def query(sql: str, **params: str) -> list[dict]:
-    """Ejecuta una consulta en el warehouse de la App y devuelve las filas como diccionarios.
+@cache
+def index() -> dict:
+    """El índice completo, leído una vez de ``KC_INDEX`` (por defecto ``app/data/index.json``).
 
-    Usa la identidad de la App (``DATABRICKS_CLIENT_ID``/``SECRET`` inyectados por Databricks Apps,
-    o el perfil del CLI en local) y el catálogo y schema de ``KC_CATALOG`` y ``KC_SCHEMA``.
-
-    :param sql: Consulta; los valores de usuario van como ``:nombre`` y se pasan en ``params``.
-    :param params: Valores de los parámetros con nombre, siempre como texto.
-    :returns: Una lista de filas; los valores llegan como texto o ``None``.
-    :raises RuntimeError: Si la consulta termina en un estado distinto de ``SUCCEEDED``.
+    :raises FileNotFoundError: Si la App se desplegó sin armar el índice.
     """
-    from databricks.sdk import WorkspaceClient
-    from databricks.sdk.service.sql import StatementParameterListItem, StatementState
-
-    w = WorkspaceClient()
-    api = w.statement_execution
-    res = api.execute_statement(
-        statement=sql,
-        warehouse_id=os.environ["DATABRICKS_WAREHOUSE_ID"],
-        catalog=os.environ["KC_CATALOG"],
-        schema=os.environ["KC_SCHEMA"],
-        wait_timeout="30s",
-        parameters=[StatementParameterListItem(name=k, value=v) for k, v in params.items()] or None,
-    )
-    # Un warehouse detenido tarda en arrancar: se sigue esperando más allá del wait_timeout.
-    while res.status.state in (StatementState.PENDING, StatementState.RUNNING):
-        time.sleep(2)
-        res = api.get_statement(res.statement_id)
-    if res.status.state != StatementState.SUCCEEDED:
-        raise RuntimeError(f"Consulta {res.status.state.value}: {res.status.error and res.status.error.message}")
-    cols = [c.name for c in res.manifest.schema.columns]
-    rows, chunk = list(res.result.data_array or []), res.result
-    while chunk.next_chunk_index is not None:
-        chunk = api.get_statement_result_chunk_n(res.statement_id, chunk.next_chunk_index)
-        rows += chunk.data_array or []
-    return [dict(zip(cols, row, strict=True)) for row in rows]
+    return json.loads(Path(os.environ.get("KC_INDEX", INDEX_PATH)).read_text(encoding="utf-8"))
 
 
 def load_catalog(now: datetime) -> dict:
-    """Lee ``kc_repos`` y ``kc_models`` y arma el catálogo (``KC_STALE_DAYS``, 90 por defecto).
+    """Repos y modelos del índice (``KC_STALE_DAYS``, 90 por defecto), con su fecha de armado.
 
     :param now: Instante de referencia, con zona horaria.
     """
+    idx = index()
     stale_days = int(os.environ.get("KC_STALE_DAYS", "90"))
-    return build_catalog(query(REPOS_SQL), query(MODELS_SQL), now, stale_days)
+    return {**build_catalog(idx["repos"], idx["models"], now, stale_days), "generated_at": idx["generated_at"]}
 
 
 def load_lineage() -> list[dict]:
     """Todas las aristas de linaje del índice."""
-    return build_lineage(query(EDGES_SQL))
+    return build_lineage(index()["edges"])
 
 
 def load_docs(repo: str) -> list[dict]:
-    """Documentos publicados de un repo, sin contenido.
+    """Documentos publicados de un repo, sin contenido, ordenados por ruta.
 
     :param repo: Nombre del repo.
     """
-    return [
-        {"path": d["path"], "model": _text(d["model_id"]), "type": d["doc_type"], "size": int(_num(d["size_bytes"]) or 0)}
-        for d in query(DOCS_SQL, repo=repo)
-    ]
+    rows = sorted((d for d in index()["docs"] if d["repo_name"] == repo), key=lambda d: d["path"])
+    return [{"path": d["path"], "model": _text(d["model_id"]), "type": d["doc_type"], "size": d["size_bytes"]} for d in rows]
 
 
 def load_doc(repo: str, path: str) -> dict | None:
@@ -262,13 +212,17 @@ def load_doc(repo: str, path: str) -> dict | None:
     :param repo: Nombre del repo.
     :param path: Ruta del documento dentro del repo, por ejemplo ``docs/m1/technical/index.md``.
     """
-    rows = query(DOC_SQL, repo=repo, path=path)
-    return {"path": path, "content": rows[0]["content"], "sha": rows[0]["content_sha"]} if rows else None
+    for d in index()["docs"]:
+        if d["repo_name"] == repo and d["path"] == path:
+            return {"path": path, "content": d["content"], "sha": d["content_sha"]}
+    return None
 
 
 def search_docs(q: str) -> list[dict]:
-    """Busca ``q`` en el contenido y la ruta de todos los documentos publicados.
+    """Busca ``q`` (sin distinguir mayúsculas) en el contenido y la ruta de todos los documentos.
 
     :param q: Texto a buscar, ya validado (al menos 3 caracteres).
     """
-    return build_hits(query(SEARCH_SQL, q=q), q)
+    needle = q.lower()
+    rows = [d for d in index()["docs"] if needle in d["content"].lower() or needle in d["path"].lower()]
+    return build_hits(rows, q)[:MAX_HITS]

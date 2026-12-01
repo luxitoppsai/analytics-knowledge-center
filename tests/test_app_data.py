@@ -1,4 +1,4 @@
-"""Pruebas del armado del catálogo de la App con filas como las devuelve el warehouse (texto)."""
+"""Pruebas del armado del catálogo de la App (acepta valores como texto o nativos)."""
 
 import json
 from datetime import UTC, datetime

@@ -1,7 +1,6 @@
-"""App del Knowledge Center: API de solo lectura sobre el índice y el frontend compilado."""
+"""App del Knowledge Center: API de solo lectura sobre el índice en memoria y el frontend compilado."""
 
 import logging
-import time
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -10,22 +9,12 @@ from fastapi.staticfiles import StaticFiles
 
 from kc_app import data
 
-CACHE_TTL_S = 120
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
 log = logging.getLogger("kc_app")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
 app = FastAPI(title="Knowledge Center de Analytics", docs_url=None, redoc_url=None)
-_cache: dict[tuple, tuple[float, object]] = {}
-
-
-def _cached(key: tuple, load):
-    """Devuelve el valor de ``load()`` guardado hasta ``CACHE_TTL_S`` segundos bajo ``key``."""
-    hit = _cache.get(key)
-    if hit is None or time.monotonic() - hit[0] > CACHE_TTL_S:
-        hit = _cache[key] = (time.monotonic(), load())
-    return hit[1]
 
 
 @app.middleware("http")
@@ -38,37 +27,32 @@ async def log_user(request: Request, call_next):
 
 @app.get("/api/salud")
 def salud() -> dict:
-    """Comprobación de vida, sin tocar el warehouse."""
-    return {"ok": True}
+    """Comprobación de vida y fecha en que se armó el índice desplegado."""
+    return {"ok": True, "generated_at": data.index()["generated_at"]}
 
 
 @app.get("/api/catalogo")
 def catalogo() -> dict:
     """Repos y modelos del índice."""
-
-    def load():
-        now = datetime.now(UTC)
-        return {**data.load_catalog(now), "generated_at": now.isoformat()}
-
-    return _cached(("catalogo",), load)
+    return data.load_catalog(datetime.now(UTC))
 
 
 @app.get("/api/linaje")
 def linaje() -> list[dict]:
     """Todas las aristas de linaje, para el grafo global y el de cada proyecto o modelo."""
-    return _cached(("linaje",), data.load_lineage)
+    return data.load_lineage()
 
 
 @app.get("/api/repos/{repo}/docs")
 def docs(repo: str) -> list[dict]:
     """Lista de documentos publicados de un repo (sin contenido)."""
-    return _cached(("docs", repo), lambda: data.load_docs(repo))
+    return data.load_docs(repo)
 
 
 @app.get("/api/doc")
 def doc(repo: str, path: str) -> dict:
     """Contenido de un documento del repo."""
-    found = _cached(("doc", repo, path), lambda: data.load_doc(repo, path))
+    found = data.load_doc(repo, path)
     if found is None:
         raise HTTPException(404, "Documento no publicado.")
     return found
@@ -80,14 +64,7 @@ def buscar(q: str) -> list[dict]:
     q = q.strip()
     if len(q) < 3:
         raise HTTPException(400, "La búsqueda necesita al menos 3 caracteres.")
-    return _cached(("buscar", q.lower()), lambda: data.search_docs(q))
-
-
-@app.post("/api/refrescar")
-def refrescar() -> dict:
-    """Vacía la caché para que la próxima lectura vaya al índice. No reindexa (eso es del job)."""
-    _cache.clear()
-    return {"ok": True}
+    return data.search_docs(q)
 
 
 # Va al final: todo lo que no es /api/... lo sirve el build de Vite.
